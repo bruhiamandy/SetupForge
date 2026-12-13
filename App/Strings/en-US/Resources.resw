@@ -61,7 +61,8 @@
   <data name="SetupUiDescription" xml:space="preserve"><value>Choose the installer experience and edit the guided setup.</value></data>
   <data name="DialogSequence" xml:space="preserve"><value>Dialog sequence</value></data>
   <data name="SystemSequence" xml:space="preserve"><value>Windows Installer default</value></data>
-  <data name="GuidedSequence" xml:space="preserve"><value>Guided installation</value></data>
+  <data name="GuidedSequence" xml:space="preserve"><value>Windows Installer wizard</value></data>
+  <data name="WinUiSequence" xml:space="preserve"><value>WinUI 3 wizard (x64)</value></data>
   <data name="LicenseFile" xml:space="preserve"><value>License agreement (.rtf)</value></data>
   <data name="BannerImage" xml:space="preserve"><value>Banner image (.bmp)</value></data>
   <data name="DialogImage" xml:space="preserve"><value>Welcome and finish image (.bmp)</value></data>

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "product": {
     "name": "Field Notes",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "manufacturer": "Northwind Studio",
-    "productCode": "469e4328-481d-4b79-a994-908e1d1b561f",
+    "productCode": "300852f5-eadd-463f-8629-5b954033f3be",
     "upgradeCode": "6464282d-a123-42b8-ab84-1508d5572bde",
     "installDirectory": "Field Notes",
     "scope": "perUser"
@@ -35,6 +35,13 @@
       "file": "Notes",
       "location": "startMenu",
       "description": "Open the Field Notes example"
+    },
+    {
+      "id": "OpenNotesDesktop",
+      "name": "Field Notes",
+      "file": "Notes",
+      "location": "desktop",
+      "description": "Open the Field Notes example"
     }
   ],
   "registry": [
@@ -56,6 +63,6 @@
     }
   ],
   "setupUi": {
-    "sequence": "guided"
+    "sequence": "winUi"
   }
 }

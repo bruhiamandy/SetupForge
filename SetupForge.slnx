@@ -4,4 +4,6 @@
   <Project Path="Core/Core.csproj" />
   <Project Path="Cli/Cli.csproj" />
   <Project Path="Tests/Tests.csproj" />
+  <Project Path="Wizard/Wizard.csproj" />
+  <Project Path="WizardBridge/WizardBridge.csproj" />
 </Solution>

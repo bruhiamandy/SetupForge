@@ -23,5 +23,11 @@
   "require64": "[ProductName] requiere Windows de 64 bits.",
   "require32": "[ProductName] requiere Windows de 32 bits.",
   "prerequisiteFailed": "El requisito previo {0} devolvió el código de salida {1}.",
-  "installerFailed": "Windows Installer devolvió el código de salida {0}."
+  "installerFailed": "Windows Installer devolvió el código de salida {0}.",
+  "desktopShortcut": "Crear un acceso directo en el escritorio",
+  "startMenuShortcut": "Crear un acceso directo en el menú Inicio",
+  "failed": "Error de instalación",
+  "failedBody": "El programa de instalación no pudo completar la instalación.",
+  "restart": "Reinicia Windows para finalizar la instalación.",
+  "licenseUnavailable": "No se pudo abrir el contrato de licencia."
 }

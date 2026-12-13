@@ -97,7 +97,7 @@ internal sealed class MsiDatabase : IDisposable
         Check(Native.MsiDatabaseImportW(handle, directory, file), "Set MSI code page");
     }
 
-    internal void SetSummary(Product product, int language, int codePage)
+    internal void SetSummary(Product product, int language, int codePage, bool winUi)
     {
         Check(Native.MsiGetSummaryInformationW(handle, null, 10, out var summary), "Open MSI summary");
         using (summary)
@@ -106,9 +106,9 @@ internal sealed class MsiDatabase : IDisposable
             Text(2, "Installation Database");
             Text(3, product.Name);
             Text(4, product.Manufacturer);
-            Text(7, $"Intel;{language}");
+            Text(7, $"{(winUi ? "x64" : "Intel")};{language}");
             Text(9, Guid.NewGuid().ToString("B").ToUpperInvariant());
-            Number(14, 200);
+            Number(14, winUi ? 500 : 200);
             Number(15, product.Scope == InstallScope.PerUser ? 10 : 2);
             Number(19, 2);
             Check(Native.MsiSummaryInfoPersist(summary), "Persist MSI summary");

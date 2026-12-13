@@ -155,7 +155,7 @@ public static partial class ProjectValidator
             Error("setupUi/language", "Choose English (United States) or Spanish (Spain).");
         if (!Enum.IsDefined(ui.Sequence))
             Error("setupUi/sequence", "Choose a valid setup sequence.");
-        if (ui.Sequence == DialogSequence.Guided)
+        if (ui.Sequence is DialogSequence.Guided or DialogSequence.WinUi)
         {
             Asset(ui.LicenseFile, ".rtf", "setupUi/licenseFile");
             Asset(ui.BannerImage, ".bmp", "setupUi/bannerImage");
@@ -169,6 +169,8 @@ public static partial class ProjectValidator
         }
 
         var production = project.Production;
+        if (ui.Sequence == DialogSequence.WinUi && production.Bitness == RequiredBitness.X86)
+            Error("setupUi/sequence", "The WinUI 3 wizard requires an x64 MSI. Choose a 64-bit-compatible Windows requirement.");
         if (!Enum.IsDefined(production.Bitness))
             Error("production/platform", "Choose a valid Windows bitness.");
         if (production.MinimumWindowsBuild is <= 0)

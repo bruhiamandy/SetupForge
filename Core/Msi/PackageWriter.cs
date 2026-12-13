@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Forge.Wizard;
 
 namespace Forge.Core.Msi;
 
@@ -9,6 +10,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
     private const string InstallDirectory = "INSTALLDIR";
     private const string CabinetStream = Cabinet.Name;
     private readonly bool perUser = project.Product.Scope == InstallScope.PerUser;
+    private readonly bool winUi = project.SetupUi.Sequence == DialogSequence.WinUi;
     private readonly List<object?[]> directories = [];
     private readonly List<object?[]> components = [];
     private readonly List<object?[]> featureComponents = [];
@@ -108,7 +110,10 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             var target = fileTargets[shortcut.File];
             string directory = shortcut.Location == ShortcutLocation.Desktop ? "DesktopFolder" : "ProgramMenuFolder";
             string component = "SF_S_" + Hash(shortcut.Id.ToUpperInvariant());
-            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, 4, null, AddMarker(component, contextDependent: true)]);
+            string? condition = winUi ? (shortcut.Location == ShortcutLocation.Desktop
+                ? WizardContract.DesktopProperty : WizardContract.StartMenuProperty) + " = 1" : null;
+            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, 4, condition,
+                AddMarker(component, contextDependent: true)]);
             featureComponents.Add([target.Feature, component]);
             shortcuts.Add([shortcut.Id, directory, MsiName(directory, shortcut.Name), component, $"[#{target.Id}]",
                 shortcut.Arguments, shortcut.Description, null, null, null, null, target.Directory, null, null, null, null]);
@@ -125,7 +130,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         using var database = new MsiDatabase(path, create: true);
         var language = InstallerLanguage.Load(project.SetupUi.Language);
         database.SetCodePage(temporary, InstallerLanguage.CodePage);
-        database.SetSummary(product, language.Id, InstallerLanguage.CodePage);
+        database.SetSummary(product, language.Id, InstallerLanguage.CodePage, winUi);
         WriteTables(database, temporary, language);
         database.Commit();
     }
@@ -136,7 +141,9 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         properties.AddRange([
             ["ProductName", product.Name], ["ProductVersion", product.Version], ["Manufacturer", product.Manufacturer],
             ["ProductLanguage", language.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)], ["ProductCode", FormatGuid(product.ProductCode)], ["UpgradeCode", FormatGuid(product.UpgradeCode)],
-            ["SecureCustomProperties", "SF_UPGRADES;SF_NEWER;INSTALLDIR"]
+            ["SecureCustomProperties", winUi
+                ? $"SF_UPGRADES;SF_NEWER;INSTALLDIR;{WizardContract.DesktopProperty};{WizardContract.StartMenuProperty}"
+                : "SF_UPGRADES;SF_NEWER;INSTALLDIR"]
         ]);
         if (!perUser)
             properties.Add(["ALLUSERS", "1"]);
@@ -147,7 +154,16 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                 [["product.ico", new MsiDatabase.StreamFile(ProjectPaths.ResolveSource(projectFolder, product.Icon))]]);
         }
 
-        if (project.SetupUi.Sequence == DialogSequence.Guided)
+        if (winUi)
+        {
+            if (project.Shortcuts.Any(shortcut => shortcut.Location == ShortcutLocation.Desktop))
+                properties.Add([WizardContract.DesktopProperty, "1"]);
+            if (project.Shortcuts.Any(shortcut => shortcut.Location == ShortcutLocation.StartMenu))
+                properties.Add([WizardContract.StartMenuProperty, "1"]);
+            new EmbeddedWizardWriter(project, projectFolder, language).Write(database, temporary);
+        }
+
+        if (project.SetupUi.Sequence is DialogSequence.Guided or DialogSequence.WinUi)
         {
             properties.Add(["DefaultUIFont", "Body"]);
             new WizardWriter(project.SetupUi, projectFolder, language).Write(database);

@@ -161,7 +161,7 @@ internal sealed partial class EditorWindow
         Grid.SetRow(tabs, 1);
         root.Children.Add(tabs);
         var sequence = new StackPanel { Padding = new Thickness(0, 14, 14, 14), Spacing = 12 };
-        var menu = Choice("DialogSequence", [(DialogSequence.System, T("SystemSequence")), (DialogSequence.Guided, T("GuidedSequence"))],
+        var menu = Choice("DialogSequence", [(DialogSequence.System, T("SystemSequence")), (DialogSequence.Guided, T("GuidedSequence")), (DialogSequence.WinUi, T("WinUiSequence"))],
             () => ui.Sequence, value => ui.Sequence = value);
         FocusTarget(menu, "setupUi/sequence");
         sequence.Children.Add(menu);

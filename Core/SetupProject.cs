@@ -86,7 +86,7 @@ public sealed record EnvironmentEntry
     public string Value { get; set; } = "";
 }
 
-public enum DialogSequence { System, Guided }
+public enum DialogSequence { System, Guided, WinUi }
 
 public sealed record SetupUi
 {

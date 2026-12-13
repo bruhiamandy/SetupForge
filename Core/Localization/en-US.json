@@ -23,5 +23,11 @@
   "require64": "[ProductName] requires 64-bit Windows.",
   "require32": "[ProductName] requires 32-bit Windows.",
   "prerequisiteFailed": "The prerequisite {0} failed with exit code {1}.",
-  "installerFailed": "Windows Installer returned exit code {0}."
+  "installerFailed": "Windows Installer returned exit code {0}.",
+  "desktopShortcut": "Create a desktop shortcut",
+  "startMenuShortcut": "Create a Start menu shortcut",
+  "failed": "Installation failed",
+  "failedBody": "Setup could not complete the installation.",
+  "restart": "Restart Windows to finish setup.",
+  "licenseUnavailable": "The license agreement could not be opened."
 }

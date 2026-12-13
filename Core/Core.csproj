@@ -5,7 +5,14 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Bootstrapper/Bootstrapper.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <ProjectReference Include="../Wizard/Wizard.csproj;../WizardBridge/WizardBridge.csproj" ReferenceOutputAssembly="false"
+      PrivateAssets="all" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <Compile Include="../Wizard/WizardContract.cs" Link="WizardContract.cs" />
     <EmbeddedResource Include="Localization/*.json" />
+    <EmbeddedResource Include="../Wizard/bin/$(Configuration)/net10.0-windows10.0.26100.0/win-x64/publish/Forge.Wizard.exe"
+      LogicalName="Forge.Core.Wizard.exe" />
+    <EmbeddedResource Include="../WizardBridge/bin/$(Configuration)/net10.0/win-x64/publish/Forge.WizardBridge.dll"
+      LogicalName="Forge.Core.WizardBridge.dll" />
     <EmbeddedResource Include="../Bootstrapper/bin/$(Configuration)/net10.0/win-x64/publish/Forge.Bootstrapper.exe"
       LogicalName="Forge.Core.Bootstrapper.exe" />
   </ItemGroup>

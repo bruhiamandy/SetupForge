@@ -40,6 +40,7 @@ public static partial class ProjectValidator
         HashSet<string> componentIds = new(StringComparer.OrdinalIgnoreCase);
         HashSet<Guid> componentGuids = [];
         HashSet<string> fileIds = new(StringComparer.OrdinalIgnoreCase);
+        var payloadFiles = new Dictionary<string, (PayloadFile File, string Component)>(StringComparer.OrdinalIgnoreCase);
         HashSet<string> targetFiles = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> targetDirectories = new(StringComparer.OrdinalIgnoreCase) { "" };
         int files = 0;
@@ -76,6 +77,7 @@ public static partial class ProjectValidator
                     files++;
                     string fileLocation = $"{location}/{file.Id}";
                     Key(file.Id, 72, fileLocation, fileIds);
+                    payloadFiles.TryAdd(file.Id, (file, component.Id));
                     string name = ProjectPaths.InstalledName(file);
                     Segment(name, fileLocation);
                     string target = directory.Length == 0 ? name : $"{directory}\\{name}";
@@ -140,6 +142,8 @@ public static partial class ProjectValidator
         }
 
         var ui = project.SetupUi;
+        if (!InstallerLanguage.IsSupported(ui.Language))
+            Error("setupUi/language", "Choose English (United States) or Spanish (Spain).");
         if (!Enum.IsDefined(ui.Sequence))
             Error("setupUi/sequence", "Choose a valid setup sequence.");
         if (ui.Sequence == DialogSequence.Guided)
@@ -155,7 +159,122 @@ public static partial class ProjectValidator
             Text(ui.FinishText, 500, "setupUi/finishText");
         }
 
+        var production = project.Production;
+        if (!Enum.IsDefined(production.Bitness))
+            Error("production/platform", "Choose a valid Windows bitness.");
+        if (production.MinimumWindowsBuild is < 10240 or > 32767)
+            Error("production/platform", "Enter a Windows build number between 10240 and 32767.");
+        if (production.Prerequisites.Count > 100)
+            Error("production/prerequisites", "A bootstrapper supports up to 100 prerequisites.");
+        if (!production.BuildExecutable && production.Prerequisites.Count != 0)
+            Error("production/platform", "Select an EXE build to include the listed prerequisites.");
+
+        var prerequisiteNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in production.Prerequisites)
+        {
+            string location = $"production/prerequisites/{item.Name}";
+            Text(item.Name, 128, location, required: true);
+            Text(item.Arguments, 2000, location);
+            if (!prerequisiteNames.Add(item.Name) || item.Name.Contains('/'))
+                Error(location, "Enter a unique prerequisite name without slashes.");
+            if (!Enum.IsDefined(item.Kind))
+                Error(location, "Choose a prerequisite type.");
+            if (Source(item.Installer, location) == 0 || !Path.GetExtension(item.Installer).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+                Error(location, "Select a nonempty executable prerequisite.");
+            if (item.Kind != PrerequisiteKind.Executable &&
+                (!Version.TryParse(item.MinimumVersion, out _) || item.Architecture is not ("x86" or "x64" or "arm64")))
+                Error(location, "Enter a minimum version and choose x86, x64, or ARM64.");
+            if (item.Kind == PrerequisiteKind.DotNet &&
+                item.RuntimeFamily is not ("Microsoft.NETCore.App" or "Microsoft.WindowsDesktop.App" or "Microsoft.AspNetCore.App"))
+                Error(location, "Choose a supported .NET shared runtime.");
+            if (item.DetectionFile is { } detection && (detection.Length > 1024 || detection.Contains('\0')
+                || ProjectPaths.Segments(detection).Any(segment => segment is "." or "..")
+                || (!Path.IsPathFullyQualified(detection) && !detection.StartsWith('%'))))
+                Error(location, "Enter an absolute detection file path or a path beginning with an environment variable.");
+        }
+
+        HashSet<string> actionIds = new(StringComparer.OrdinalIgnoreCase);
+        if (production.Actions.Count > 100)
+            Error("production/actions", "An MSI supports up to 100 authored custom actions.");
+        foreach (var item in production.Actions)
+        {
+            string location = $"production/actions/{item.Id}";
+            Key(item.Id, 64, location, actionIds);
+            string extension = item.Kind == InstallerActionKind.PowerShell ? ".ps1" : ".exe";
+            if (!Enum.IsDefined(item.Kind) || !Enum.IsDefined(item.When))
+                Error(location, "Choose a valid action type and phase.");
+            string? actionComponent = ExecutableReference(item.File, extension, location);
+            Text(item.Arguments, 200, location);
+            Text(item.Condition, 170, location);
+            Text(item.RollbackArguments, 200, location);
+            if (item.RollbackFile is { } rollback)
+            {
+                string? rollbackComponent = ExecutableReference(rollback, extension, location);
+                if (actionComponent is not null && rollbackComponent is not null &&
+                    !rollbackComponent.Equals(actionComponent, StringComparison.OrdinalIgnoreCase))
+                    Error(location, "The action and its rollback must use files in the same component.");
+            }
+            else
+                issues.Add(new(location, "This custom action has no rollback action.", IssueSeverity.Warning));
+        }
+
+        HashSet<string> serviceNames = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> serviceComponents = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in production.Services)
+        {
+            string location = $"production/services/{item.Name}";
+            if (product.Scope != InstallScope.PerMachine)
+                Error(location, "Windows services require a per-machine installation.");
+            if (string.IsNullOrWhiteSpace(item.Name) || item.Name.IndexOfAny(['\\', '/']) >= 0 || !serviceNames.Add(item.Name))
+                Error(location, "Choose a unique Windows service name without slashes.");
+            Text(item.Name, 255, location);
+            Text(item.DisplayName, 255, location);
+            Text(item.Description, 255, location);
+            Text(item.Arguments, 255, location);
+            if (!Enum.IsDefined(item.Account))
+                Error(location, "Choose a valid built-in service account.");
+            if (ExecutableReference(item.File, ".exe", location) is { } serviceComponent && !serviceComponents.Add(serviceComponent))
+                Error(location, "Place each service executable in a separate component.");
+        }
+
+        HashSet<string> extensions = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> progIds = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in production.Associations)
+        {
+            string location = $"production/associations/{item.Extension}";
+            if (item.Extension.Length is < 1 or > 30 || !item.Extension.All(char.IsAsciiLetterOrDigit) || !extensions.Add(item.Extension))
+                Error(location, "Enter a unique extension without the leading dot.");
+            Key(item.ProgId, 39, location, progIds);
+            Text(item.Description, 255, location, required: true);
+            ExecutableReference(item.File, ".exe", location);
+        }
+
+        var signing = production.Signing;
+        if (signing.Thumbprint is not null && signing.PfxPath is not null)
+            Error("production/signing", "Choose either a certificate thumbprint or a PFX file.");
+        if (signing.Thumbprint is { } thumbprint && (thumbprint.Length != 40 || !thumbprint.All(char.IsAsciiHexDigit)))
+            Error("production/signing", "Enter a 40-character SHA-1 certificate thumbprint.");
+        if (signing.PfxPath is { } pfx && (!Path.GetExtension(pfx).Equals(".pfx", StringComparison.OrdinalIgnoreCase) || Source(pfx, "production/signing") == 0))
+            Error("production/signing", "Select a nonempty PFX file.");
+        if (signing.PasswordEnvironmentVariable is { } variable && (string.IsNullOrWhiteSpace(variable) || variable.IndexOfAny(['=', '\0']) >= 0))
+            Error("production/signing", "Enter the name of the environment variable holding the PFX password.");
+        if (signing.TimestampUrl is { } timestamp && (!Uri.TryCreate(timestamp, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo)))
+            Error("production/signing", "Enter an HTTP or HTTPS timestamp URL.");
+
         return issues;
+
+        string? ExecutableReference(string id, string extension, string location)
+        {
+            if (!payloadFiles.TryGetValue(id, out var item))
+            {
+                Error(location, $"File '{id}' does not exist.");
+                return null;
+            }
+            if (!Path.GetExtension(ProjectPaths.InstalledName(item.File)).Equals(extension, StringComparison.OrdinalIgnoreCase))
+                Error(location, $"Choose an installed {extension} file.");
+            return item.Component;
+        }
 
         void Asset(string? source, string extension, string location)
         {

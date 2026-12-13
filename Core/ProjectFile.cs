@@ -30,7 +30,11 @@ public static class ProjectFile
                 component is null || component.Files.Any(file => file is null)))
             || project.Shortcuts.Any(entry => entry is null)
             || project.Registry.Any(entry => entry is null)
-            || project.Environment.Any(entry => entry is null))
+            || project.Environment.Any(entry => entry is null)
+            || project.Production.Prerequisites.Any(entry => entry is null)
+            || project.Production.Actions.Any(entry => entry is null)
+            || project.Production.Services.Any(entry => entry is null)
+            || project.Production.Associations.Any(entry => entry is null))
             throw new JsonException("Project lists cannot contain null entries.");
         return project;
     }

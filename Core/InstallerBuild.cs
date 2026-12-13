@@ -34,30 +34,45 @@ public static class InstallerBuild
         Directory.CreateDirectory(outputFolder);
         string temporary = Directory.CreateTempSubdirectory("forge-").FullName;
         string stagedMsi = Path.Combine(outputFolder, $".{Guid.NewGuid():N}.msi");
+        string stagedExe = Path.ChangeExtension(stagedMsi, ".exe");
         try
         {
             new PackageWriter(project, projectFolder).Write(stagedMsi, temporary, log, cancellationToken);
             RunIce(stagedMsi, log);
+            ReleaseSigning.Sign(stagedMsi, projectFolder, project.Production.Signing, log);
+            if (project.Production.BuildExecutable)
+            {
+                log?.Report("Bundling the MSI and prerequisites.");
+                using (var bootstrapper = typeof(InstallerBuild).Assembly.GetManifestResourceStream("Forge.Core.Bootstrapper.exe")
+                    ?? throw new IOException("The native setup executable is missing from this build."))
+                using (var bundle = new FileStream(stagedExe, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    bootstrapper.CopyTo(bundle);
+                    var prerequisites = project.Production.Prerequisites.Select(item =>
+                        (new BundleStep(item.Name, item.Arguments, item.Kind, item.Architecture, item.MinimumVersion ?? "",
+                            item.RuntimeFamily ?? "", item.DetectionFile ?? "", item.Elevate),
+                            ProjectPaths.ResolveSource(projectFolder, item.Installer)));
+                    BundleArchive.Write(bundle, project.Product.Name, stagedMsi, prerequisites, cancellationToken);
+                }
+                ReleaseSigning.Sign(stagedExe, projectFolder, project.Production.Signing, log);
+                outputPath = Path.ChangeExtension(outputPath, ".exe");
+            }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(stagedMsi, outputPath, overwrite: true);
+            File.Move(project.Production.BuildExecutable ? stagedExe : stagedMsi, outputPath, overwrite: true);
             log?.Report($"Built {outputPath}");
             return outputPath;
         }
         finally
         {
             File.Delete(stagedMsi);
+            File.Delete(stagedExe);
             Directory.Delete(temporary, recursive: true);
         }
     }
 
     private static void RunIce(string package, IProgress<string>? log)
     {
-        string kits = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ProgramFilesX86),
-            "Windows Kits", "10", "bin");
-        string? tool = Directory.Exists(kits)
-            ? Directory.EnumerateFiles(kits, "msival2.exe", SearchOption.AllDirectories)
-                .FirstOrDefault(path => File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "darice.cub")))
-            : null;
+        string? tool = ReleaseSigning.FindTool("msival2.exe", "darice.cub");
         if (tool is null)
         {
             log?.Report("Windows SDK ICE validation is unavailable.");

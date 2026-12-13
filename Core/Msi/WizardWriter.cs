@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forge.Core.Msi;
 
-internal sealed class WizardWriter(SetupUi settings, string projectFolder)
+internal sealed class WizardWriter(SetupUi settings, string projectFolder, InstallerLanguage language)
 {
     private readonly List<object?[]> dialogs = [];
     private readonly List<object?[]> controls = [];
@@ -18,8 +18,8 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder)
             AddImage("DialogImage", artwork);
 
         string next = settings.LicenseFile is null ? "Folder" : "License";
-        Step("Welcome", "Welcome", settings.WelcomeText ?? "This installer will set up [ProductName] on your computer.",
-            [("Next", "&Next"), ("Cancel", "Cancel")], "Next", "Cancel", sideArt: true);
+        Step("Welcome", language["welcome"], settings.WelcomeText ?? language["welcomeBody"],
+            [("Next", language["next"]), ("Cancel", language["cancel"])], "Next", "Cancel", sideArt: true);
         Event("Welcome", "Next", "NewDialog", next);
 
         if (settings.LicenseFile is { } license)
@@ -27,11 +27,11 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder)
             string rtf = File.ReadAllText(ProjectPaths.ResolveSource(projectFolder, license), Encoding.Latin1);
             if (!rtf.TrimStart().StartsWith(@"{\rtf", StringComparison.Ordinal))
                 throw new IOException("The license file must contain RTF markup.");
-            Step("License", "License agreement", settings.LicenseText ?? "Read the agreement before continuing.",
-                [("Accept", "I &accept the agreement"), ("Back", "&Back"), ("Next", "&Next"), ("Cancel", "Cancel")],
+            Step("License", language["license"], settings.LicenseText ?? language["licenseBody"],
+                [("Accept", language["accept"]), ("Back", language["back"]), ("Next", language["next"]), ("Cancel", language["cancel"])],
                 "Next", "Cancel");
             Control("License", "Agreement", "ScrollableText", 18, 83, 334, 99, 3, null, rtf);
-            Control("License", "Accept", "CheckBox", 18, 187, 230, 15, 3, "SF_ACCEPTED", "I &accept the agreement", "Back");
+            Control("License", "Accept", "CheckBox", 18, 187, 230, 15, 3, "SF_ACCEPTED", language["accept"], "Back");
             Event("License", "Back", "NewDialog", "Welcome");
             Event("License", "Next", "NewDialog", "Folder", "SF_ACCEPTED");
             conditions.Add(["License", "Next", "Enable", "SF_ACCEPTED"]);
@@ -40,24 +40,24 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder)
                 [["SF_ACCEPTED", "1"]]);
         }
 
-        Step("Folder", "Installation folder", settings.FolderText ?? "Choose where to install [ProductName].",
-            [("Path", ""), ("Back", "&Back"), ("Next", "&Next"), ("Cancel", "Cancel")], "Next", "Cancel");
+        Step("Folder", language["folder"], settings.FolderText ?? language["folderBody"],
+            [("Path", ""), ("Back", language["back"]), ("Next", language["next"]), ("Cancel", language["cancel"])], "Next", "Cancel");
         Control("Folder", "Path", "PathEdit", 18, 99, 334, 21, 3, "INSTALLDIR", null, "Back");
         Event("Folder", "Back", "NewDialog", next == "License" ? "License" : "Welcome");
         Event("Folder", "Next", "SetTargetPath", "INSTALLDIR", sequence: 1);
         Event("Folder", "Next", "NewDialog", "Ready", sequence: 2);
 
-        Step("Ready", "Ready to install", settings.ReadyText ?? "Select Install to begin setting up [ProductName].",
-            [("Back", "&Back"), ("Install", "&Install"), ("Cancel", "Cancel")], "Install", "Cancel");
+        Step("Ready", language["ready"], settings.ReadyText ?? language["readyBody"],
+            [("Back", language["back"]), ("Install", language["install"]), ("Cancel", language["cancel"])], "Install", "Cancel");
         Event("Ready", "Back", "NewDialog", "Folder");
         Event("Ready", "Install", "[SF_WIZARDRUN]", "1", sequence: 1);
         Event("Ready", "Install", "EndDialog", "Return", sequence: 2);
 
-        Step("Progress", "Installing", settings.ProgressText ?? "Setup is installing [ProductName].",
+        Step("Progress", language["progress"], settings.ProgressText ?? language["progressBody"],
             [], null, null, modal: false);
         Control("Progress", "Meter", "ProgressBar", 18, 107, 334, 13, 3);
-        Step("Finish", "Installation complete", settings.FinishText ?? "[ProductName] is ready to use.",
-            [("Close", "&Finish")], "Close", "Close", sideArt: true);
+        Step("Finish", language["finish"], settings.FinishText ?? language["finishBody"],
+            [("Close", language["close"])], "Close", "Close", sideArt: true);
         Event("Finish", "Close", "EndDialog", "Return");
 
         if (images.Count != 0)
@@ -85,7 +85,7 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder)
     private void Step(string id, string title, string body, (string Id, string Label)[] tabOrder, string? defaultButton,
         string? cancel, bool sideArt = false, bool modal = true)
     {
-        dialogs.Add([id, 50, 50, 370, 253, modal ? 3 : 1, "[ProductName] Setup", tabOrder.FirstOrDefault().Id ?? "Heading", defaultButton, cancel]);
+        dialogs.Add([id, 50, 50, 370, 253, modal ? 3 : 1, language["windowTitle"], tabOrder.FirstOrDefault().Id ?? "Heading", defaultButton, cancel]);
         bool showSide = sideArt && settings.DialogImage is not null;
         bool showBanner = !showSide && settings.BannerImage is not null;
         int left = showSide ? 119 : 18;

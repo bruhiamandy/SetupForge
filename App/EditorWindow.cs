@@ -14,8 +14,8 @@ namespace Forge.App;
 internal sealed partial class EditorWindow : Window
 {
     private static readonly ResourceLoader Resources = new();
-    private static readonly string[] Pages = ["Home", "General", "Files", "Shortcuts", "Registry", "Environment", "SetupUi", "Release"];
-    private static readonly string[] Icons = ["\uE80F", "\uE713", "\uE8B7", "\uE8A7", "\uE943", "\uE9D5", "\uE737", "\uE7B8"];
+    private static readonly string[] Pages = ["Home", "General", "Files", "Shortcuts", "Registry", "Environment", "SetupUi", "Production", "Release"];
+    private static readonly string[] Icons = ["\uE80F", "\uE713", "\uE8B7", "\uE8A7", "\uE943", "\uE9D5", "\uE737", "\uE81E", "\uE7B8"];
     private static readonly string RecentFile = Path.Combine(System.Environment.GetFolderPath(
         System.Environment.SpecialFolder.LocalApplicationData), Branding.Name, "recent.json");
 
@@ -144,6 +144,7 @@ internal sealed partial class EditorWindow : Window
             "Registry" => RegistryPage(),
             "Environment" => EnvironmentPage(),
             "SetupUi" => SetupUiPage(),
+            "Production" => ProductionPage(),
             "Release" => ReleasePage(),
             _ => HomePage()
         };

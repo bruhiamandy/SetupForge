@@ -3,4 +3,10 @@
     <RootNamespace>Forge.Core</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bootstrapper/Bootstrapper.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <EmbeddedResource Include="Localization/*.json" />
+    <EmbeddedResource Include="../Bootstrapper/bin/$(Configuration)/net10.0/win-x64/publish/Forge.Bootstrapper.exe"
+      LogicalName="Forge.Core.Bootstrapper.exe" />
+  </ItemGroup>
 </Project>

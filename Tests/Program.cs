@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using Forge.Core;
 using Forge.Core.Msi;
 
@@ -54,7 +58,8 @@ try
         Require(controls.Contains("Welcome to Field Notes testing.", StringComparison.Ordinal)
             && controls.Contains(@"\rtf1\ansi Example license", StringComparison.Ordinal),
             "The authored dialog copy or license was not included.");
-        Console.WriteLine("PASS project round trip, validation, sample MSI snapshot and guided dialog tables");
+        TestProduction(project, sample, fixture);
+        Console.WriteLine("PASS project round trip, validation, sample MSI snapshot, guided dialogs and production packaging");
     }
 
     return 0;
@@ -68,4 +73,92 @@ static void Require(bool condition, string message)
 {
     if (!condition)
         throw new InvalidOperationException(message);
+}
+
+static void TestProduction(SetupProject project, string sample, string fixture)
+{
+    string executable = Path.Combine(fixture, "worker.exe");
+    File.Copy(System.Environment.ProcessPath!, executable);
+    string script = Path.Combine(fixture, "configure.ps1");
+    File.WriteAllText(script, "exit 0");
+    project.Product.Scope = InstallScope.PerMachine;
+    project.SetupUi.Language = "es-ES";
+    project.SetupUi.WelcomeText = null;
+    project.Features[0].Components[0].Files.AddRange([
+        new PayloadFile { Id = "Worker", Source = executable },
+        new PayloadFile { Id = "Configure", Source = script }
+    ]);
+    project.Production.MinimumWindowsBuild = 19041;
+    project.Production.Bitness = RequiredBitness.X64;
+    project.Production.Services.Add(new() { Name = "FieldNotesWorker", File = "Worker" });
+    project.Production.Actions.Add(new() { Id = "Configure", File = "Configure", Kind = InstallerActionKind.PowerShell,
+        RollbackFile = "Configure", Condition = "NOT Installed" });
+    project.Production.Associations.Add(new() { Extension = "sfnotes", ProgId = "FieldNotes.Document",
+        Description = "Field Notes document", File = "Worker" });
+    var signer = ReleaseSigning.FindTool("signtool.exe");
+    if (signer is not null)
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=Forge Test Fixture", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new("1.3.6.1.5.5.7.3.3") }, false));
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(30));
+        const string variable = "FORGE_TEST_PFX_PASSWORD";
+        string password = Guid.NewGuid().ToString("N");
+        string pfx = Path.Combine(fixture, "test.pfx");
+        File.WriteAllBytes(pfx, certificate.Export(X509ContentType.Pfx, password));
+        System.Environment.SetEnvironmentVariable(variable, password);
+        try
+        {
+            project.Production.Signing = new SigningSettings { PfxPath = pfx, PasswordEnvironmentVariable = variable };
+            VerifyProductionBuild();
+        }
+        finally
+        {
+            System.Environment.SetEnvironmentVariable(variable, null);
+        }
+    }
+    else
+    {
+        Console.WriteLine("SignTool unavailable. Testing an unsigned setup bundle.");
+        VerifyProductionBuild();
+    }
+
+    void VerifyProductionBuild()
+    {
+        project.Production.BuildExecutable = true;
+        project.Production.Prerequisites.Add(new() { Name = "Example prerequisite", Installer = executable,
+            Kind = PrerequisiteKind.Executable, Arguments = "--test", Elevate = false });
+        string output = InstallerBuild.Build(project, sample, Path.Combine(fixture, "Production.msi"));
+        Require(Path.GetExtension(output) == ".exe", "The production build produced the wrong artifact type.");
+        string extractedMsi = Path.Combine(fixture, "Extracted.msi");
+        using (var bundle = File.OpenRead(output))
+        {
+            var index = BundleArchive.Read(bundle);
+            var step = index.Steps.Single();
+            Require(index.Product == project.Product.Name && step.Arguments == "--test", "The bootstrapper index lost project settings.");
+            BundleArchive.Extract(bundle, extractedMsi, index.MsiOffset, index.MsiLength);
+        }
+        using (var launch = Process.Start(new ProcessStartInfo(output, "--verify-bundle") { UseShellExecute = false })!)
+        {
+            Require(launch.WaitForExit(15000), "The native bootstrapper did not finish its verification mode.");
+            Require(launch.ExitCode == 0, $"The native bootstrapper could not read its bundle (exit {launch.ExitCode}).");
+        }
+
+        using var database = new MsiDatabase(extractedMsi, create: false);
+        foreach (string table in new[] { "Property", "Dialog", "CustomAction", "ServiceInstall", "ServiceControl", "LaunchCondition", "Registry" })
+            database.Export(table, fixture);
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        Require(File.ReadAllText(Path.Combine(fixture, "Property.idt")).Contains("ProductLanguage\t3082", StringComparison.Ordinal),
+            "The Spanish MSI product language was not set.");
+        Require(File.ReadAllText(Path.Combine(fixture, "Dialog.idt"), Encoding.GetEncoding(1252)).Contains("Instalación", StringComparison.Ordinal),
+            "The Spanish MSI dialog text did not round-trip.");
+        Require(File.ReadAllText(Path.Combine(fixture, "CustomAction.idt")).Contains("SF_RB_Configure", StringComparison.Ordinal),
+            "The rollback action is missing.");
+        Require(File.ReadAllText(Path.Combine(fixture, "ServiceControl.idt")).Contains("FieldNotesWorker", StringComparison.Ordinal),
+            "The service removal record is missing.");
+        Require(File.ReadAllText(Path.Combine(fixture, "LaunchCondition.idt")).Contains("WindowsBuild >= 19041", StringComparison.Ordinal),
+            "The Windows requirement is missing.");
+        Require(File.ReadAllText(Path.Combine(fixture, "Registry.idt")).Contains("OpenWithProgids", StringComparison.Ordinal),
+            "The file association is missing.");
+    }
 }

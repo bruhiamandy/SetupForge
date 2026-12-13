@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="App/App.csproj" />
+  <Project Path="Bootstrapper/Bootstrapper.csproj" />
   <Project Path="Core/Core.csproj" />
   <Project Path="Cli/Cli.csproj" />
   <Project Path="Tests/Tests.csproj" />

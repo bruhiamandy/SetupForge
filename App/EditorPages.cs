@@ -141,7 +141,7 @@ internal sealed partial class EditorWindow
             document.Apply(() => entries.Add(item), () => entries.RemoveAt(entries.Count - 1));
             Load(item);
         }));
-        string? selectedId = target?.Split('/').ElementAtOrDefault(1);
+        string? selectedId = target?.Split('/').ElementAtOrDefault(target.StartsWith("production/", StringComparison.OrdinalIgnoreCase) ? 2 : 1);
         Load(entries.FirstOrDefault(entry => string.Equals(id(entry), selectedId, StringComparison.OrdinalIgnoreCase)) ?? entries.FirstOrDefault());
         if (entries.Count == 0)
             right.Children.Add(Paragraph(T("SelectEntry")));
@@ -165,6 +165,10 @@ internal sealed partial class EditorWindow
             () => ui.Sequence, value => ui.Sequence = value);
         FocusTarget(menu, "setupUi/sequence");
         sequence.Children.Add(menu);
+        var language = Choice("InstallerLanguage", [("en-US", T("English")), ("es-ES", T("Spanish"))],
+            () => ui.Language, value => ui.Language = value);
+        FocusTarget(language, "setupUi/language");
+        sequence.Children.Add(language);
         sequence.Children.Add(Asset("LicenseFile", ".rtf", () => ui.LicenseFile, value => ui.LicenseFile = value, "setupUi/licenseFile"));
         var appearance = new StackPanel { Padding = new Thickness(0, 14, 14, 14), Spacing = 12 };
         appearance.Children.Add(Asset("BannerImage", ".bmp", () => ui.BannerImage, value => ui.BannerImage = value, "setupUi/bannerImage"));
@@ -177,7 +181,7 @@ internal sealed partial class EditorWindow
         AddCopy("FinishText", "finishText", () => ui.FinishText, value => ui.FinishText = value);
         tabs.TabItems.Add(new TabViewItem { Header = T("Sequence"), IsClosable = false, Content = Scroll(sequence) });
         tabs.TabItems.Add(new TabViewItem { Header = T("Appearance"), IsClosable = false, Content = Scroll(appearance) });
-        tabs.SelectedIndex = target is null or "setupUi/sequence" or "setupUi/licenseFile" ? 0 : 1;
+        tabs.SelectedIndex = target is null or "setupUi/sequence" or "setupUi/language" or "setupUi/licenseFile" ? 0 : 1;
         return root;
 
         void AddCopy(string key, string property, Func<string?> read, Action<string?> write)

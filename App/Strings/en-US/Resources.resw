@@ -100,4 +100,59 @@
   <data name="RelativeDirectory" xml:space="preserve"><value>Path within the installation folder</value></data>
   <data name="ComponentGuid" xml:space="preserve"><value>Component GUID</value></data>
   <data name="AutomaticGuid" xml:space="preserve"><value>Generate from component identity</value></data>
+  <data name="Production" xml:space="preserve"><value>Production</value></data>
+  <data name="InstallerLanguage" xml:space="preserve"><value>Installer language</value></data>
+  <data name="English" xml:space="preserve"><value>English (United States)</value></data>
+  <data name="Spanish" xml:space="preserve"><value>Spanish (Spain)</value></data>
+  <data name="Platform" xml:space="preserve"><value>Package</value></data>
+  <data name="PlatformDescription" xml:space="preserve"><value>Choose a build output and set system requirements.</value></data>
+  <data name="ArtifactType" xml:space="preserve"><value>Build output</value></data>
+  <data name="MsiPackage" xml:space="preserve"><value>Windows Installer package (.msi)</value></data>
+  <data name="SetupExecutable" xml:space="preserve"><value>Setup application (.exe)</value></data>
+  <data name="MinimumWindowsBuild" xml:space="preserve"><value>Minimum Windows build</value></data>
+  <data name="Bitness" xml:space="preserve"><value>Windows bitness requirement</value></data>
+  <data name="AnyBitness" xml:space="preserve"><value>32-bit or 64-bit</value></data>
+  <data name="Only32Bit" xml:space="preserve"><value>32-bit only</value></data>
+  <data name="Only64Bit" xml:space="preserve"><value>64-bit only</value></data>
+  <data name="Prerequisites" xml:space="preserve"><value>Prerequisites</value></data>
+  <data name="PrerequisitesDescription" xml:space="preserve"><value>Prerequisites run in the listed order before the MSI in a setup executable.</value></data>
+  <data name="NewPrerequisite" xml:space="preserve"><value>New prerequisite</value></data>
+  <data name="PrerequisiteExe" xml:space="preserve"><value>Prerequisite executable</value></data>
+  <data name="PrerequisiteKind" xml:space="preserve"><value>Detection type</value></data>
+  <data name="CustomExecutable" xml:space="preserve"><value>Executable</value></data>
+  <data name="DotNetRuntime" xml:space="preserve"><value>.NET shared runtime</value></data>
+  <data name="VisualCppRuntime" xml:space="preserve"><value>Visual C++ redistributable</value></data>
+  <data name="Architecture" xml:space="preserve"><value>Runtime architecture</value></data>
+  <data name="MinimumVersion" xml:space="preserve"><value>Minimum installed version</value></data>
+  <data name="RuntimeFamily" xml:space="preserve"><value>.NET runtime family</value></data>
+  <data name="SelectRuntime" xml:space="preserve"><value>Choose a runtime</value></data>
+  <data name="DetectionFile" xml:space="preserve"><value>Detection file for a custom executable</value></data>
+  <data name="ElevatePrerequisite" xml:space="preserve"><value>Request administrator privileges</value></data>
+  <data name="CustomActions" xml:space="preserve"><value>Custom actions</value></data>
+  <data name="CustomActionsDescription" xml:space="preserve"><value>Run an installed executable or PowerShell script during installation or removal.</value></data>
+  <data name="ActionKind" xml:space="preserve"><value>Action type</value></data>
+  <data name="PowerShellScript" xml:space="preserve"><value>PowerShell script</value></data>
+  <data name="ActionWhen" xml:space="preserve"><value>When to run</value></data>
+  <data name="OnInstall" xml:space="preserve"><value>Install</value></data>
+  <data name="OnUninstall" xml:space="preserve"><value>Uninstall</value></data>
+  <data name="MsiCondition" xml:space="preserve"><value>Additional MSI condition</value></data>
+  <data name="RollbackFile" xml:space="preserve"><value>Rollback file identifier</value></data>
+  <data name="RollbackArguments" xml:space="preserve"><value>Rollback arguments</value></data>
+  <data name="Services" xml:space="preserve"><value>Windows services</value></data>
+  <data name="ServicesDescription" xml:space="preserve"><value>Install and control a service for an all-users package.</value></data>
+  <data name="ServiceName" xml:space="preserve"><value>Windows service name</value></data>
+  <data name="DisplayName" xml:space="preserve"><value>Display name</value></data>
+  <data name="ServiceAccount" xml:space="preserve"><value>Service account</value></data>
+  <data name="AutomaticService" xml:space="preserve"><value>Start automatically with Windows</value></data>
+  <data name="StartService" xml:space="preserve"><value>Start after installation</value></data>
+  <data name="Associations" xml:space="preserve"><value>File associations</value></data>
+  <data name="AssociationsDescription" xml:space="preserve"><value>Register an installed application in the Windows Open with list.</value></data>
+  <data name="FileExtension" xml:space="preserve"><value>Extension without the leading dot</value></data>
+  <data name="ProgId" xml:space="preserve"><value>Program identifier</value></data>
+  <data name="Signing" xml:space="preserve"><value>Code signing</value></data>
+  <data name="SigningDescription" xml:space="preserve"><value>Use a certificate from the current user store or a PFX file.</value></data>
+  <data name="CertThumbprint" xml:space="preserve"><value>Certificate thumbprint</value></data>
+  <data name="PfxPath" xml:space="preserve"><value>Signing certificate (.pfx)</value></data>
+  <data name="PfxPasswordVariable" xml:space="preserve"><value>Environment variable name for the PFX password</value></data>
+  <data name="TimestampUrl" xml:space="preserve"><value>Timestamp server URL</value></data>
 </root>

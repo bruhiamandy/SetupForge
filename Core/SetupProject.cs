@@ -9,6 +9,7 @@ public sealed record SetupProject
     public List<RegistryEntry> Registry { get; set; } = [];
     public List<EnvironmentEntry> Environment { get; set; } = [];
     public SetupUi SetupUi { get; set; } = new();
+    public ProductionSettings Production { get; set; } = new();
 }
 
 public sealed record Product
@@ -85,6 +86,7 @@ public enum DialogSequence { System, Guided }
 public sealed record SetupUi
 {
     public DialogSequence Sequence { get; set; }
+    public string Language { get; set; } = "en-US";
     public string? LicenseFile { get; set; }
     public string? BannerImage { get; set; }
     public string? DialogImage { get; set; }

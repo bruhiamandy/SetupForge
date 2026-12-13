@@ -16,7 +16,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
     private readonly List<object?[]> shortcuts = [];
     private readonly List<object?[]> fileRows = [];
     private readonly List<(string Id, string Path)> payload = [];
-    private readonly Dictionary<string, (string Id, string Feature, string Directory)> fileTargets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Id, string Feature, string Directory, string Component)> fileTargets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> componentKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> directoryKeys = new(StringComparer.OrdinalIgnoreCase) { [""] = InstallDirectory };
     private readonly Dictionary<string, HashSet<string>> shortNames = new(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +37,10 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         if (project.Shortcuts.Any(shortcut => shortcut.Location == ShortcutLocation.StartMenu))
             directories.Add(["ProgramMenuFolder", "TARGETDIR", "."]);
 
+        var serviceFiles = project.Production.Services.Select(service => service.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (project.Production.Actions.Any(action => action.Kind == InstallerActionKind.PowerShell))
+            directories.Add(["SystemFolder", "TARGETDIR", "."]);
+
         ReserveNames();
         foreach (var feature in project.Features)
         {
@@ -44,7 +48,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             {
                 token.ThrowIfCancellationRequested();
                 string directory = DirectoryKey(component.Directory);
-                string? key = component.Files.FirstOrDefault()?.Id;
+                string? key = (component.Files.FirstOrDefault(file => serviceFiles.Contains(file.Id)) ?? component.Files.FirstOrDefault())?.Id;
                 int attributes = 0;
                 if (perUser || key is null)
                 {
@@ -60,10 +64,10 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                     token.ThrowIfCancellationRequested();
                     string source = ProjectPaths.ResolveSource(projectFolder, file.Source);
                     payload.Add((file.Id, source));
-                    fileTargets.Add(file.Id, (file.Id, feature.Id, directory));
-                    var (version, language) = MsiDatabase.FileVersion(source);
+                    fileTargets.Add(file.Id, (file.Id, feature.Id, directory, component.Id));
+                    var (version, fileLanguage) = MsiDatabase.FileVersion(source);
                     fileRows.Add([file.Id, component.Id, MsiName(directory, ProjectPaths.InstalledName(file)),
-                        checked((int)new FileInfo(source).Length), version, language, 512, payload.Count]);
+                        checked((int)new FileInfo(source).Length), version, fileLanguage, 512, payload.Count]);
                 }
             }
         }
@@ -90,18 +94,19 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         token.ThrowIfCancellationRequested();
         log?.Report("Writing Windows Installer tables.");
         using var database = new MsiDatabase(path, create: true);
-        database.SetCodePage(temporary, 1252);
-        database.SetSummary(product, language: 1033, codePage: 1252);
-        WriteTables(database, temporary);
+        var language = InstallerLanguage.Load(project.SetupUi.Language);
+        database.SetCodePage(temporary, InstallerLanguage.CodePage);
+        database.SetSummary(product, language.Id, InstallerLanguage.CodePage);
+        WriteTables(database, temporary, language);
         database.Commit();
     }
 
-    private void WriteTables(MsiDatabase database, string temporary)
+    private void WriteTables(MsiDatabase database, string temporary, InstallerLanguage language)
     {
         var product = project.Product;
         properties.AddRange([
             ["ProductName", product.Name], ["ProductVersion", product.Version], ["Manufacturer", product.Manufacturer],
-            ["ProductLanguage", "1033"], ["ProductCode", FormatGuid(product.ProductCode)], ["UpgradeCode", FormatGuid(product.UpgradeCode)],
+            ["ProductLanguage", language.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)], ["ProductCode", FormatGuid(product.ProductCode)], ["UpgradeCode", FormatGuid(product.UpgradeCode)],
             ["SecureCustomProperties", "SF_UPGRADES;SF_NEWER;INSTALLDIR"]
         ]);
         if (!perUser)
@@ -116,7 +121,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         if (project.SetupUi.Sequence == DialogSequence.Guided)
         {
             properties.Add(["DefaultUIFont", "Body"]);
-            new WizardWriter(project.SetupUi, projectFolder).Write(database);
+            new WizardWriter(project.SetupUi, projectFolder, language).Write(database);
         }
 
         database.Create("Property", "Property CHAR(72) NOT NULL, Value LONGCHAR NOT NULL LOCALIZABLE PRIMARY KEY Property", properties);
@@ -140,6 +145,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         Action("RemoveExistingProducts", 1510);
         Action("ProcessComponents", 1600);
         Action("UnpublishFeatures", 1800);
+        WriteProduction(database, language);
         if (registry.Count != 0)
         {
             database.Create("Registry", "Registry CHAR(72) NOT NULL, Root SHORT NOT NULL, `Key` CHAR(255) NOT NULL LOCALIZABLE, Name CHAR(255) LOCALIZABLE, Value LONGCHAR LOCALIZABLE, Component_ CHAR(72) NOT NULL PRIMARY KEY Registry", registry);
@@ -171,7 +177,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             [[FormatGuid(product.UpgradeCode), null, product.Version, null, 1, null, "SF_UPGRADES"],
              [FormatGuid(product.UpgradeCode), product.Version, null, null, 258, null, "SF_NEWER"]]);
 
-        launchConditions.Add(["Installed OR NOT SF_NEWER", "An equal or newer version of [ProductName] is already installed."]);
+        launchConditions.Add(["Installed OR NOT SF_NEWER", language["newer"]]);
         database.Create("LaunchCondition", "Condition CHAR(255) NOT NULL, Description CHAR(255) NOT NULL LOCALIZABLE PRIMARY KEY Condition", launchConditions);
 
         if (payload.Count != 0)

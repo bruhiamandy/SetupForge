@@ -24,7 +24,8 @@ try
     string package = InstallerBuild.Build(project, sample, Path.Combine(fixture, "FieldNotes.msi"));
     Require(File.Exists(package) && new FileInfo(package).Length > 0, "No MSI was built.");
     string[] tables = ["Property", "Directory", "Component", "Feature", "FeatureComponents", "File", "Media",
-        "InstallExecuteSequence", "Registry", "Shortcut", "Environment", "RemoveFile", "Upgrade", "LaunchCondition"];
+        "InstallExecuteSequence", "Registry", "Shortcut", "Environment", "RemoveFile", "Upgrade", "LaunchCondition",
+        "Dialog", "InstallUISequence"];
     string dump;
     using (var database = new MsiDatabase(package, create: false))
     {

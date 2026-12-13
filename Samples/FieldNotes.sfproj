@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "product": {
     "name": "Field Notes",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "manufacturer": "Northwind Studio",
-    "productCode": "139f6c2f-377e-47bf-9b67-86006dc86ecd",
+    "productCode": "469e4328-481d-4b79-a994-908e1d1b561f",
     "upgradeCode": "6464282d-a123-42b8-ab84-1508d5572bde",
     "installDirectory": "Field Notes",
     "scope": "perUser"
@@ -54,5 +54,8 @@
       "name": "SF_FIELD_NOTES_HOME",
       "value": "[INSTALLDIR]"
     }
-  ]
+  ],
+  "setupUi": {
+    "sequence": "guided"
+  }
 }

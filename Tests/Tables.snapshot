@@ -1,11 +1,12 @@
 Property	Value
 s72	l0
 Property	Property
+DefaultUIFont	Body
 Manufacturer	Northwind Studio
-ProductCode	{139F6C2F-377E-47BF-9B67-86006DC86ECD}
+ProductCode	{469E4328-481D-4B79-A994-908E1D1B561F}
 ProductLanguage	1033
 ProductName	Field Notes
-ProductVersion	1.0.0
+ProductVersion	1.1.0
 SecureCustomProperties	SF_UPGRADES;SF_NEWER;INSTALLDIR
 UpgradeCode	{6464282D-A123-42B8-AB84-1508D5572BDE}
 
@@ -99,10 +100,32 @@ SF_F_6227C65840C9F36E74FB53F2	FieldNotes		SF_D_64B5791A58E5EB9F2A28716F	2
 UpgradeCode	VersionMin	VersionMax	Language	Attributes	Remove	ActionProperty
 s38	S20	S20	S255	i4	S255	s72
 Upgrade	UpgradeCode	VersionMin	VersionMax	Language	Attributes
-{6464282D-A123-42B8-AB84-1508D5572BDE}		1.0.0		1		SF_UPGRADES
-{6464282D-A123-42B8-AB84-1508D5572BDE}	1.0.0			258		SF_NEWER
+{6464282D-A123-42B8-AB84-1508D5572BDE}		1.1.0		1		SF_UPGRADES
+{6464282D-A123-42B8-AB84-1508D5572BDE}	1.1.0			258		SF_NEWER
 
 Condition	Description
 s255	l255
 LaunchCondition	Condition
 Installed OR NOT SF_NEWER	An equal or newer version of [ProductName] is already installed.
+
+Dialog	HCentering	VCentering	Width	Height	Attributes	Title	Control_First	Control_Default	Control_Cancel
+s72	i2	i2	i2	i2	I4	L128	s50	S50	S50
+Dialog	Dialog
+Finish	50	50	370	253	3	[ProductName] Setup	Close	Close	Close
+Folder	50	50	370	253	3	[ProductName] Setup	Path	Next	Cancel
+Progress	50	50	370	253	1	[ProductName] Setup	Heading
+Ready	50	50	370	253	3	[ProductName] Setup	Back	Install	Cancel
+Welcome	50	50	370	253	3	[ProductName] Setup	Next	Next	Cancel
+
+Action	Condition	Sequence
+s72	S255	I2
+InstallUISequence	Action
+CostFinalize		1000
+CostInitialize		800
+ExecuteAction		1300
+FileCost		900
+FindRelatedProducts		25
+Finish	SF_WIZARDRUN	-1
+LaunchConditions		100
+Progress	SF_WIZARDRUN	1250
+Welcome	NOT Installed AND UILevel = 5 AND NOT REMOVE	1100

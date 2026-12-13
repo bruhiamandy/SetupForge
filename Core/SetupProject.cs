@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Forge.Core;
 
 public sealed record SetupProject
 {
     public int SchemaVersion { get; set; } = 1;
+    [JsonRequired]
     public Product Product { get; set; } = new();
     public List<Feature> Features { get; set; } = [];
     public List<Shortcut> Shortcuts { get; set; } = [];
@@ -17,7 +20,9 @@ public sealed record Product
     public string Name { get; set; } = "New application";
     public string Version { get; set; } = "1.0.0";
     public string Manufacturer { get; set; } = "New publisher";
+    [JsonRequired]
     public Guid ProductCode { get; set; } = Guid.NewGuid();
+    [JsonRequired]
     public Guid UpgradeCode { get; set; } = Guid.NewGuid();
     public string? Icon { get; set; }
     public string InstallDirectory { get; set; } = "New application";

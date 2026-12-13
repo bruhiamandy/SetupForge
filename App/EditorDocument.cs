@@ -40,13 +40,20 @@ internal sealed class EditorDocument : ObservableObject
         Notify();
     }
 
-    internal void Save(string path)
+    internal async Task SaveAsync(string path)
     {
-        ProjectFile.Save(path, Project!);
-        FilePath = path;
-        unsavedProject = false;
-        savedRevision = ActiveRevision;
-        Notify();
+        var project = Project!;
+        long writtenRevision = ActiveRevision;
+        string snapshot = ProjectFile.Serialize(project);
+        await Task.Run(() => ProjectFile.SaveSnapshot(path, snapshot));
+
+        if (ReferenceEquals(Project, project))
+        {
+            FilePath = path;
+            unsavedProject = false;
+            savedRevision = writtenRevision;
+            Notify();
+        }
     }
 
     internal void Apply(Action apply, Action revert, object? group = null)

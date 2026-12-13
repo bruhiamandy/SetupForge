@@ -10,6 +10,13 @@ namespace Forge.App;
 
 internal sealed partial class EditorWindow
 {
+    private const int FileGroupSize = 250;
+
+    private sealed record FileGroup(FileItem Owner, int Start, int Count)
+    {
+        public override string ToString() => string.Format(T("FileGroup"), Start + 1, Start + Count);
+    }
+
     private sealed record FileItem(Feature Feature, Component? Component = null, PayloadFile? File = null)
     {
         internal string Location => $"files/{Feature.Id}" + (Component is null ? "" : "/" + Component.Id)
@@ -116,7 +123,18 @@ internal sealed partial class EditorWindow
             {
                 Expand(selected);
                 selected.IsExpanded = true;
-                selected = selected.Children.FirstOrDefault(node => Matches(((FileItem)node.Content).File!.Id, 3)) ?? selected;
+                var selectedComponent = ((FileItem)selected.Content).Component!;
+                int fileIndex = selectedComponent.Files.FindIndex(file => Matches(file.Id, 3));
+                if (fileIndex >= 0)
+                {
+                    if (selectedComponent.Files.Count > FileGroupSize)
+                    {
+                        selected = selected.Children[fileIndex / FileGroupSize];
+                        Expand(selected);
+                        selected.IsExpanded = true;
+                    }
+                    selected = selected.Children[fileIndex % FileGroupSize];
+                }
             }
         }
         if (selected is not null)
@@ -125,7 +143,12 @@ internal sealed partial class EditorWindow
         return root;
 
         bool Matches(string id, int index) => index < location.Length && string.Equals(id, location[index], StringComparison.OrdinalIgnoreCase);
-        FileItem? Current() => tree.SelectedNode?.Content as FileItem;
+        FileItem? Current() => tree.SelectedNode?.Content switch
+        {
+            FileItem item => item,
+            FileGroup group => group.Owner,
+            _ => null
+        };
 
         void FillDetails()
         {
@@ -172,19 +195,35 @@ internal sealed partial class EditorWindow
 
     private static void Expand(TreeViewNode node)
     {
-        if (!node.HasUnrealizedChildren || node.Content is not FileItem item)
+        if (!node.HasUnrealizedChildren)
             return;
-        if (item.Component is null)
+        switch (node.Content)
         {
-            foreach (var component in item.Feature.Components)
-                node.Children.Add(Node(new FileItem(item.Feature, component)));
-        }
-        else
-        {
-            foreach (var file in item.Component.Files)
-                node.Children.Add(Node(new FileItem(item.Feature, item.Component, file)));
+            case FileGroup group:
+                AddFiles(group.Owner, group.Start, group.Count);
+                break;
+            case FileItem { Component: null } item:
+                foreach (var component in item.Feature.Components)
+                    node.Children.Add(Node(new FileItem(item.Feature, component)));
+                break;
+            case FileItem item when item.Component!.Files.Count > FileGroupSize:
+                for (int i = 0; i < item.Component.Files.Count; i += FileGroupSize)
+                {
+                    int count = Math.Min(FileGroupSize, item.Component.Files.Count - i);
+                    node.Children.Add(new TreeViewNode { Content = new FileGroup(item, i, count), HasUnrealizedChildren = true });
+                }
+                break;
+            case FileItem item:
+                AddFiles(item, 0, item.Component!.Files.Count);
+                break;
         }
         node.HasUnrealizedChildren = false;
+
+        void AddFiles(FileItem owner, int start, int count)
+        {
+            for (int i = start; i < start + count; i++)
+                node.Children.Add(Node(new FileItem(owner.Feature, owner.Component, owner.Component!.Files[i])));
+        }
     }
 
     private async Task ImportAsync(string[] paths, FileItem? item)
@@ -200,7 +239,7 @@ internal sealed partial class EditorWindow
         try
         {
             var imports = await Task.Run(() => CollectFiles(paths, basePath));
-            if (Project != project || imports.Count == 0)
+            if (!ReferenceEquals(Project, project) || imports.Count == 0)
                 return;
             bool newFeature = feature is null;
             feature ??= new Feature { Id = NewId("Feat"), Title = T("NewFeature") };

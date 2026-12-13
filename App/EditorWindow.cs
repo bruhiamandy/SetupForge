@@ -87,6 +87,11 @@ internal sealed partial class EditorWindow : Window
         Content = shell;
         AppWindow.Closing += (_, args) =>
         {
+            if (busy)
+            {
+                args.Cancel = true;
+                return;
+            }
             if (exiting || !document.IsDirty)
                 return;
             args.Cancel = true;
@@ -213,7 +218,10 @@ internal sealed partial class EditorWindow : Window
             if (path is null)
                 return false;
         }
-        document.Save(path);
+        bool previousBusy = busy;
+        busy = true;
+        try { await document.SaveAsync(path); }
+        finally { busy = previousBusy; }
         Remember(path);
         return true;
     }
@@ -231,7 +239,7 @@ internal sealed partial class EditorWindow : Window
         try
         {
             var result = await dialog.ShowAsync();
-            return result == ContentDialogResult.Secondary || (result == ContentDialogResult.Primary && await SaveAsync());
+            return result == ContentDialogResult.Secondary || (result == ContentDialogResult.Primary && await SaveAsync() && !document.IsDirty);
         }
         catch (Exception ex) when (IsFileError(ex))
         {

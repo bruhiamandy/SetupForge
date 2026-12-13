@@ -21,5 +21,7 @@
   "newer": "Ya está instalada una versión igual o posterior de [ProductName].",
   "windowsBuild": "[ProductName] requiere la compilación {0} de Windows o una posterior.",
   "require64": "[ProductName] requiere Windows de 64 bits.",
-  "require32": "[ProductName] requiere Windows de 32 bits."
+  "require32": "[ProductName] requiere Windows de 32 bits.",
+  "prerequisiteFailed": "El requisito previo {0} devolvió el código de salida {1}.",
+  "installerFailed": "Windows Installer devolvió el código de salida {0}."
 }

@@ -15,6 +15,9 @@ internal sealed partial class PackageWriter(SetupProject project, string project
     private readonly List<object?[]> registry = [];
     private readonly List<object?[]> shortcuts = [];
     private readonly List<object?[]> fileRows = [];
+    private readonly List<object?[]> removeDirectories = [];
+    private readonly List<object?[]> emptyFolders = [];
+    private readonly Dictionary<string, string> componentFeatures = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(string Id, string Path)> payload = [];
     private readonly Dictionary<string, (string Id, string Feature, string Directory, string Component)> fileTargets = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> componentKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -58,6 +61,22 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                 components.Add([component.Id, FormatGuid(component.Guid ?? StableGuid("component:" + component.Id)),
                     directory, attributes, null, key]);
                 componentKeys.Add(component.Id, component.Id);
+                componentFeatures.Add(component.Id, feature.Id);
+                if (component.Files.Count == 0)
+                    emptyFolders.Add([directory, component.Id]);
+                if (perUser)
+                {
+                    string current = component.Directory.Replace('/', '\\');
+                    while (true)
+                    {
+                        string id = directoryKeys[current];
+                        removeDirectories.Add(["SF_F_" + Hash(component.Id + ":" + id), component.Id, null, id, 2]);
+                        if (current.Length == 0)
+                            break;
+                        int parent = current.LastIndexOf('\\');
+                        current = parent < 0 ? "" : current[..parent];
+                    }
+                }
                 featureComponents.Add([feature.Id, component.Id]);
                 foreach (var file in component.Files)
                 {
@@ -73,13 +92,23 @@ internal sealed partial class PackageWriter(SetupProject project, string project
         }
 
         foreach (var entry in project.Registry)
-            registry.Add([entry.Id, (int)entry.Root, entry.Key, entry.Name, entry.Value, componentKeys[entry.Component]]);
+        {
+            string component = componentKeys[entry.Component];
+            if (!perUser && entry.Root == RegistryRoot.CurrentUser)
+            {
+                string key = "SF_U_" + Hash(entry.Id.ToUpperInvariant());
+                components.Add([key, FormatGuid(StableGuid("registry:" + entry.Id)), "TARGETDIR", 4, null, entry.Id]);
+                featureComponents.Add([componentFeatures[component], key]);
+                component = key;
+            }
+            registry.Add([entry.Id, (int)entry.Root, entry.Key, entry.Name, entry.Value, component]);
+        }
         foreach (var shortcut in project.Shortcuts)
         {
             var target = fileTargets[shortcut.File];
             string directory = shortcut.Location == ShortcutLocation.Desktop ? "DesktopFolder" : "ProgramMenuFolder";
             string component = "SF_S_" + Hash(shortcut.Id.ToUpperInvariant());
-            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, 4, null, AddMarker(component)]);
+            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, 4, null, AddMarker(component, contextDependent: true)]);
             featureComponents.Add([target.Feature, component]);
             shortcuts.Add([shortcut.Id, directory, MsiName(directory, shortcut.Name), component, $"[#{target.Id}]",
                 shortcut.Arguments, shortcut.Description, null, null, null, null, target.Directory, null, null, null, null]);
@@ -165,6 +194,16 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             Action("RemoveEnvironmentStrings", 3300);
             Action("WriteEnvironmentStrings", 5200);
         }
+        if (removeDirectories.Count != 0)
+        {
+            database.Create("RemoveFile", "FileKey CHAR(72) NOT NULL, Component_ CHAR(72) NOT NULL, FileName CHAR(255) LOCALIZABLE, DirProperty CHAR(72) NOT NULL, InstallMode SHORT NOT NULL PRIMARY KEY FileKey", removeDirectories);
+        }
+        if (emptyFolders.Count != 0)
+        {
+            database.Create("CreateFolder", "Directory_ CHAR(72) NOT NULL, Component_ CHAR(72) NOT NULL PRIMARY KEY Directory_, Component_", emptyFolders);
+            Action("RemoveFolders", 3600);
+            Action("CreateFolders", 3700);
+        }
         Action("RemoveFiles", 3500);
         Action("InstallFiles", 4000);
         Action("RegisterUser", 6000);
@@ -186,11 +225,11 @@ internal sealed partial class PackageWriter(SetupProject project, string project
 
     private void Action(string action, int sequence, string? condition = null) => execution.Add([action, condition, sequence]);
 
-    private string AddMarker(string component)
+    private string AddMarker(string component, bool contextDependent = false)
     {
         string id = "SF_R_" + Hash(component.ToUpperInvariant());
         string key = $@"Software\{Branding.Name}\Installed\{project.Product.UpgradeCode:N}";
-        registry.Add([id, perUser ? 1 : 2, key, component, "1", component]);
+        registry.Add([id, perUser ? 1 : contextDependent ? -1 : 2, key, component, "1", component]);
         return id;
     }
 

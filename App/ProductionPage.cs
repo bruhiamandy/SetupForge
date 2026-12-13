@@ -12,25 +12,18 @@ internal sealed partial class EditorWindow
         var settings = Project.Production;
         var tabs = new TabView { IsAddTabButtonVisible = false, Margin = new Thickness(18, 12, 18, 4) };
         string[] keys = ["platform", "prerequisites", "actions", "services", "associations", "signing"];
-        Add("Platform", PlatformPage);
-        Add("Prerequisites", PrerequisitesPage);
-        Add("CustomActions", ActionsPage);
-        Add("Services", ServicesPage);
-        Add("Associations", AssociationsPage);
-        Add("Signing", SigningPage);
+        Add("Platform", PlatformPage());
+        Add("Prerequisites", PrerequisitesPage());
+        Add("CustomActions", ActionsPage());
+        Add("Services", ServicesPage());
+        Add("Associations", AssociationsPage());
+        Add("Signing", SigningPage());
         int selected = Array.IndexOf(keys, target?.Split('/').ElementAtOrDefault(1));
-        tabs.SelectionChanged += (_, _) =>
-        {
-            if (tabs.SelectedItem is TabViewItem { Tag: Func<UIElement> render, Content: null } tab)
-                tab.Content = render();
-        };
         tabs.SelectedIndex = Math.Max(0, selected);
-        if (tabs.SelectedItem is TabViewItem { Tag: Func<UIElement> initial, Content: null } current)
-            current.Content = initial();
         return tabs;
 
-        void Add(string name, Func<UIElement> content) =>
-            tabs.TabItems.Add(new TabViewItem { Header = T(name), Tag = content, IsClosable = false });
+        void Add(string name, UIElement content) =>
+            tabs.TabItems.Add(new TabViewItem { Header = T(name), Content = content, IsClosable = false });
 
         UIElement PlatformPage()
         {

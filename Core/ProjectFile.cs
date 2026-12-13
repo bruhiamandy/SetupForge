@@ -22,7 +22,7 @@ public static class ProjectFile
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind != JsonValueKind.Object
             || !document.RootElement.TryGetProperty("schemaVersion", out var version)
-            || !version.TryGetInt32(out int value) || value != 1)
+            || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int value) || value != 1)
             throw new JsonException("Unsupported or missing project schemaVersion. Expected 1.");
 
         var project = document.RootElement.Deserialize<SetupProject>(Options)!;
@@ -41,20 +41,71 @@ public static class ProjectFile
 
     public static string Serialize(SetupProject project) => JsonSerializer.Serialize(project, Options) + "\n";
 
-    public static void Save(string path, SetupProject project) => File.WriteAllText(path, Serialize(project));
+    public static void Save(string path, SetupProject project) => SaveSnapshot(path, Serialize(project));
+
+    public static void SaveSnapshot(string path, string json)
+    {
+        path = Path.GetFullPath(path);
+        string temporary = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.sfproj.tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using (var writer = new StreamWriter(stream, leaveOpen: true))
+                    writer.Write(json);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
 }
 
-internal static class ProjectPaths
+internal static partial class ProjectPaths
 {
     internal static string ResolveSource(string folder, string source)
     {
+        source = source.Replace('/', '\\');
         if (string.IsNullOrWhiteSpace(source) || source.StartsWith(@"\\?\", StringComparison.Ordinal)
             || source.StartsWith(@"\\.\", StringComparison.Ordinal)
-            || source.Split(['\\', '/']).Any(segment => segment is "." or "..")
             || (Path.IsPathRooted(source) && !Path.IsPathFullyQualified(source)))
             throw new ArgumentException("Use an absolute source path or a path within the project directory.");
+
+        string root = Path.GetPathRoot(source) ?? "";
+        string[] segments = Segments(source[root.Length..]);
+        if (segments.Any(segment => !IsWindowsName(segment)))
+            throw new ArgumentException("The source path contains an invalid Windows name, device name, or traversal.");
+        if (root.Length == 0)
+        {
+            string item = folder;
+            foreach (string segment in segments)
+            {
+                item = Path.Combine(item, segment);
+                try
+                {
+                    if ((File.GetAttributes(item) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("Relative source paths cannot cross a symbolic link or junction.");
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    break;
+                }
+            }
+        }
         return Path.GetFullPath(source, folder);
     }
+
+    internal static bool IsWindowsName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && !name.EndsWith('.') && !name.EndsWith(' ')
+        && !name.Any(ch => ch < 32 || "<>:\"/\\|?*".Contains(ch))
+        && !DeviceName().IsMatch(name);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)(?: *\.|\z)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex DeviceName();
 
     internal static string InstalledName(PayloadFile file) => file.Name ?? Path.GetFileName(file.Source);
 

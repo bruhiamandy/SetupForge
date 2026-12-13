@@ -69,6 +69,27 @@ internal sealed class MsiDatabase : IDisposable
     internal void Export(string table, string directory) =>
         Check(Native.MsiDatabaseExportW(handle, table, directory, table + ".idt"), $"Export {table}");
 
+    internal void CopyStream(string name, Stream destination)
+    {
+        using var view = OpenView("SELECT `Data` FROM `_Streams` WHERE `Name` = ?");
+        using var parameter = Native.MsiCreateRecord(1);
+        Check(Native.MsiRecordSetStringW(parameter, 1, name), "Set MSI stream name");
+        Check(Native.MsiViewExecuteWithRecord(view, parameter), "Read MSI streams");
+        Check(Native.MsiViewFetch(view, out var record), $"Find MSI stream '{name}'");
+        using (record)
+        {
+            byte[] buffer = new byte[128 * 1024];
+            while (true)
+            {
+                uint size = (uint)buffer.Length;
+                Check(Native.MsiRecordReadStream(record, 1, buffer, ref size), $"Read MSI stream '{name}'");
+                if (size == 0)
+                    return;
+                destination.Write(buffer.AsSpan(0, (int)size));
+            }
+        }
+    }
+
     internal void SetCodePage(string directory, int codePage)
     {
         const string file = "CodePage.idt";
@@ -130,6 +151,15 @@ internal sealed class MsiDatabase : IDisposable
 
         [DllImport("msi.dll", ExactSpelling = true)]
         internal static extern uint MsiViewExecute(MsiHandle view, nint record);
+
+        [DllImport("msi.dll", ExactSpelling = true, EntryPoint = "MsiViewExecute")]
+        internal static extern uint MsiViewExecuteWithRecord(MsiHandle view, MsiHandle record);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        internal static extern uint MsiViewFetch(MsiHandle view, out MsiHandle record);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        internal static extern uint MsiRecordReadStream(MsiHandle record, uint field, [Out] byte[] buffer, ref uint size);
 
         [DllImport("msi.dll", ExactSpelling = true)]
         internal static extern uint MsiViewModify(MsiHandle view, int mode, MsiHandle record);

@@ -24,7 +24,7 @@ try
     string package = InstallerBuild.Build(project, sample, Path.Combine(fixture, "FieldNotes.msi"));
     Require(File.Exists(package) && new FileInfo(package).Length > 0, "No MSI was built.");
     string[] tables = ["Property", "Directory", "Component", "Feature", "FeatureComponents", "File", "Media",
-        "InstallExecuteSequence", "Registry", "Shortcut", "Environment", "Upgrade", "LaunchCondition"];
+        "InstallExecuteSequence", "Registry", "Shortcut", "Environment", "RemoveFile", "Upgrade", "LaunchCondition"];
     string dump;
     using (var database = new MsiDatabase(package, create: false))
     {
@@ -58,8 +58,10 @@ try
         Require(controls.Contains("Welcome to Field Notes testing.", StringComparison.Ordinal)
             && controls.Contains(@"\rtf1\ansi Example license", StringComparison.Ordinal),
             "The authored dialog copy or license was not included.");
+        VerifyCabinet(package, sample, fixture);
         TestProduction(project, sample, fixture);
-        Console.WriteLine("PASS project round trip, validation, sample MSI snapshot, guided dialogs and production packaging");
+        TestHardening(fixture, samplePath);
+        Console.WriteLine("PASS project round trip, validation, sample MSI snapshot, guided dialogs, production packaging and hardening");
     }
 
     return 0;
@@ -135,7 +137,7 @@ static void TestProduction(SetupProject project, string sample, string fixture)
         {
             var index = BundleArchive.Read(bundle);
             var step = index.Steps.Single();
-            Require(index.Product == project.Product.Name && step.Arguments == "--test", "The bootstrapper index lost project settings.");
+            Require(index.Product == project.Product.Name && index.Ui.Title.StartsWith("Instalación", StringComparison.Ordinal) && step.Arguments == "--test", "The bootstrapper index lost project settings.");
             BundleArchive.Extract(bundle, extractedMsi, index.MsiOffset, index.MsiLength);
         }
         using (var launch = Process.Start(new ProcessStartInfo(output, "--verify-bundle") { UseShellExecute = false })!)
@@ -161,4 +163,82 @@ static void TestProduction(SetupProject project, string sample, string fixture)
         Require(File.ReadAllText(Path.Combine(fixture, "Registry.idt")).Contains("OpenWithProgids", StringComparison.Ordinal),
             "The file association is missing.");
     }
+}
+
+static void VerifyCabinet(string package, string sample, string fixture)
+{
+    string cabinet = Path.Combine(fixture, "payload.cab");
+    string expanded = Directory.CreateDirectory(Path.Combine(fixture, "expanded")).FullName;
+    using (var database = new MsiDatabase(package, create: false))
+    using (var output = File.Create(cabinet))
+        database.CopyStream("payload.cab", output);
+
+    var start = new ProcessStartInfo(Path.Combine(System.Environment.SystemDirectory, "expand.exe"))
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+    start.ArgumentList.Add(cabinet);
+    start.ArgumentList.Add("-F:Notes");
+    start.ArgumentList.Add("-R");
+    start.ArgumentList.Add(expanded);
+    using var expand = Process.Start(start)!;
+    var outputText = expand.StandardOutput.ReadToEndAsync();
+    var errorText = expand.StandardError.ReadToEndAsync();
+    string extracted = Path.Combine(expanded, "Notes");
+    Require(expand.WaitForExit(15000) && expand.ExitCode == 0 && File.Exists(extracted),
+        expand.HasExited ? $"Windows could not expand the MSI cabinet. {outputText.GetAwaiter().GetResult()} {errorText.GetAwaiter().GetResult()}"
+            : "Expanding the MSI cabinet timed out.");
+    Require(File.ReadAllBytes(extracted).SequenceEqual(File.ReadAllBytes(Path.Combine(sample, "notes.txt"))),
+        "The compressed MSI payload differs from the original.");
+}
+
+static void TestHardening(string fixture, string samplePath)
+{
+    var project = ProjectFile.Load(samplePath);
+    string path = Path.Combine(fixture, "Saved.sfproj");
+    ProjectFile.Save(path, project);
+    string original = File.ReadAllText(path);
+    project.Product.Name = "A revised product";
+    using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+    {
+        try
+        {
+            ProjectFile.Save(path, project);
+            throw new InvalidOperationException("Replacing a locked project unexpectedly succeeded.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Require(File.ReadAllText(path) == original, "A failed save changed the original file.");
+        }
+    }
+    ProjectFile.Save(path, project);
+    Require(ProjectFile.Load(path).Product.Name == project.Product.Name, "The atomic replacement lost project changes.");
+    Require(!Directory.EnumerateFiles(fixture, "*.sfproj.tmp").Any(), "Project save left temporary files behind.");
+
+    var files = project.Features[0].Components[0].Files;
+    files[0].Source = "notes.txt:alternate";
+    project.Product.Name = "Unsupported \U0001F4E6";
+    var rejected = ProjectValidator.Validate(project, fixture);
+    Require(rejected.Any(issue => issue.Location.EndsWith("/Notes", StringComparison.Ordinal))
+        && rejected.Any(issue => issue.Location == "general/name"), "Path or MSI code-page validation accepted invalid data.");
+
+    project = new SetupProject { Features = [new Feature { Components = [new Component { Directory = "Long payload names" }] }] };
+    string source = Directory.CreateDirectory(Path.Combine(fixture, "large-source")).FullName;
+    const int count = 10_000;
+    var watch = Stopwatch.StartNew();
+    for (int i = 0; i < count; i++)
+    {
+        string name = $"Long payload file {i:D5}.txt";
+        File.WriteAllText(Path.Combine(source, name), "payload");
+        project.Features[0].Components[0].Files.Add(new() { Id = $"File_{i:D5}", Source = Path.Combine("large-source", name) });
+    }
+    ProjectFile.Save(path, project);
+    project = ProjectFile.Load(path);
+    string package = InstallerBuild.Build(project, fixture, Path.Combine(fixture, "Large.msi"));
+    using var database = new MsiDatabase(package, create: false);
+    database.Export("File", fixture);
+    var fileRows = File.ReadLines(Path.Combine(fixture, "File.idt")).Skip(3).ToArray();
+    Require(fileRows.Length == count, "The MSI lost payload files in a large project.");
+    var names = fileRows.Select(row => row.Split('\t')[2].Split('|')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Require(names.Count == count && names.All(name => Path.GetFileNameWithoutExtension(name).Length <= 8 && Path.GetExtension(name).Length <= 4),
+        "Short file names are invalid or collide in a large project.");
+    Console.WriteLine($"PASS 10,000 files authored, saved, reopened and built in {watch.Elapsed.TotalSeconds:F1} seconds");
 }

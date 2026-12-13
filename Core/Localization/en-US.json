@@ -21,5 +21,7 @@
   "newer": "An equal or newer version of [ProductName] is already installed.",
   "windowsBuild": "[ProductName] requires Windows build {0} or later.",
   "require64": "[ProductName] requires 64-bit Windows.",
-  "require32": "[ProductName] requires 32-bit Windows."
+  "require32": "[ProductName] requires 32-bit Windows.",
+  "prerequisiteFailed": "The prerequisite {0} failed with exit code {1}.",
+  "installerFailed": "Windows Installer returned exit code {0}."
 }

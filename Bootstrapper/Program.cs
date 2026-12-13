@@ -6,6 +6,7 @@ using Microsoft.Win32;
 bool verify = args is ["--verify-bundle"];
 bool quiet = args is ["/quiet"] or ["--quiet"];
 ProgressWindow? window = null;
+string title = "Setup";
 try
 {
     using var archive = File.OpenRead(Environment.ProcessPath!);
@@ -13,8 +14,9 @@ try
     if (verify)
         return 0;
 
+    title = bundle.Ui.Title;
     if (!quiet)
-        window = new ProgressWindow(bundle.Product + " Setup");
+        window = new ProgressWindow(title);
     string temporary = Directory.CreateTempSubdirectory("forge-setup-").FullName;
     try
     {
@@ -35,19 +37,19 @@ try
                 else if (result != 0 && !(result == 1638 && IsInstalled(step)))
                 {
                     if (!quiet)
-                        ProgressWindow.Error($"The prerequisite '{step.Name}' failed with exit code {result}.");
+                        ProgressWindow.Error(title, string.Format(bundle.Ui.PrerequisiteFailed, step.Name, result));
                     return result;
                 }
             }
             progress++;
         }
-        window?.Set("Installing " + bundle.Product, progress * 100 / (bundle.Steps.Count + 1));
+        window?.Set(bundle.Ui.Installing, progress * 100 / (bundle.Steps.Count + 1));
         string msi = Path.Combine(temporary, "Application.msi");
         BundleArchive.Extract(archive, msi, bundle.MsiOffset, bundle.MsiLength, Pump);
         int msiResult = Run(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
             $"/i \"{msi}\" /norestart" + (quiet ? " /qn" : ""), false);
         if (!quiet && msiResult is not (0 or 1602 or 3010 or 1641))
-            ProgressWindow.Error($"Windows Installer returned exit code {msiResult}.");
+            ProgressWindow.Error(title, string.Format(bundle.Ui.InstallerFailed, msiResult));
         return msiResult == 0 && restart ? 3010 : msiResult;
     }
     finally
@@ -64,7 +66,7 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or W
     or ArgumentException or BadImageFormatException)
 {
     if (!quiet && !verify)
-        ProgressWindow.Error(ex.Message);
+        ProgressWindow.Error(title, ex.Message);
     return 1603;
 }
 finally

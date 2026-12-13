@@ -8,15 +8,17 @@ public enum PrerequisiteKind { DotNet, VisualCpp, Executable }
 internal sealed record BundleStep(string Name, string Arguments, PrerequisiteKind Kind, string Architecture,
     string MinimumVersion, string RuntimeFamily, string DetectionFile, bool Elevate, long Offset = 0, long Length = 0);
 
-internal sealed record BundleIndex(string Product, long MsiOffset, long MsiLength, List<BundleStep> Steps);
+internal sealed record BundleUi(string Title, string Installing, string PrerequisiteFailed, string InstallerFailed);
+
+internal sealed record BundleIndex(string Product, BundleUi Ui, long MsiOffset, long MsiLength, List<BundleStep> Steps);
 
 internal static class BundleArchive
 {
-    private const long Signature = 0x31454C444E424653;
+    private const long Signature = 0x32454C444E424653;
     private const int FooterSize = sizeof(long) * 2 + sizeof(int);
     private const int MaxIndexLength = 4 * 1024 * 1024;
 
-    internal static void Write(Stream destination, string product, string msi, IEnumerable<(BundleStep Step, string Path)> prerequisites,
+    internal static void Write(Stream destination, string product, BundleUi ui, string msi, IEnumerable<(BundleStep Step, string Path)> prerequisites,
         CancellationToken token)
     {
         long msiOffset = destination.Position;
@@ -31,6 +33,10 @@ internal static class BundleArchive
         long indexOffset = destination.Position;
         using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
         writer.Write(product);
+        writer.Write(ui.Title);
+        writer.Write(ui.Installing);
+        writer.Write(ui.PrerequisiteFailed);
+        writer.Write(ui.InstallerFailed);
         writer.Write(msiOffset);
         writer.Write(msiLength);
         writer.Write(steps.Count);
@@ -47,8 +53,9 @@ internal static class BundleArchive
             writer.Write(entry.Offset);
             writer.Write(entry.Length);
         }
+        int indexLength = checked((int)(destination.Position - indexOffset));
         writer.Write(indexOffset);
-        writer.Write(checked((int)(destination.Position - indexOffset - sizeof(long))));
+        writer.Write(indexLength);
         writer.Write(Signature);
 
         long Add(string path)
@@ -80,6 +87,7 @@ internal static class BundleArchive
             using var indexStream = new MemoryStream(data, writable: false);
             using var index = new BinaryReader(indexStream, Encoding.UTF8);
             string product = index.ReadString();
+            var ui = new BundleUi(index.ReadString(), index.ReadString(), index.ReadString(), index.ReadString());
             long msiOffset = index.ReadInt64();
             long msiLength = index.ReadInt64();
             int count = index.ReadInt32();
@@ -99,7 +107,7 @@ internal static class BundleArchive
             if (nextOffset != offset || indexStream.Position != indexStream.Length)
                 throw new InvalidDataException("This setup package has an incomplete payload index.");
 
-            return new BundleIndex(product, msiOffset, msiLength, steps);
+            return new BundleIndex(product, ui, msiOffset, msiLength, steps);
         }
         throw new InvalidDataException("The setup package has no embedded installer.");
     }

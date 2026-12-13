@@ -52,7 +52,12 @@ public static class InstallerBuild
                         (new BundleStep(item.Name, item.Arguments, item.Kind, item.Architecture, item.MinimumVersion ?? "",
                             item.RuntimeFamily ?? "", item.DetectionFile ?? "", item.Elevate),
                             ProjectPaths.ResolveSource(projectFolder, item.Installer)));
-                    BundleArchive.Write(bundle, project.Product.Name, stagedMsi, prerequisites, cancellationToken);
+                    var language = InstallerLanguage.Load(project.SetupUi.Language);
+                    string product = project.Product.Name;
+                    var ui = new BundleUi(language["windowTitle"].Replace("[ProductName]", product, StringComparison.Ordinal),
+                        language["progressBody"].Replace("[ProductName]", product, StringComparison.Ordinal),
+                        language["prerequisiteFailed"], language["installerFailed"]);
+                    BundleArchive.Write(bundle, product, ui, stagedMsi, prerequisites, cancellationToken);
                 }
                 ReleaseSigning.Sign(stagedExe, projectFolder, project.Production.Signing, log);
                 outputPath = Path.ChangeExtension(outputPath, ".exe");

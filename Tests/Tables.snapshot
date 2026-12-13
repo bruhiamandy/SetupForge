@@ -90,6 +90,12 @@ s72	l64	L255	s72
 Environment	Environment
 NotesHome	=-SF_FIELD_NOTES_HOME	[INSTALLDIR]	FieldNotes
 
+FileKey	Component_	FileName	DirProperty	InstallMode
+s72	s72	L255	s72	i2
+RemoveFile	FileKey
+SF_F_40397B149919945DA73FD837	FieldNotes		INSTALLDIR	2
+SF_F_6227C65840C9F36E74FB53F2	FieldNotes		SF_D_64B5791A58E5EB9F2A28716F	2
+
 UpgradeCode	VersionMin	VersionMax	Language	Attributes	Remove	ActionProperty
 s38	S20	S20	S255	i4	S255	s72
 Upgrade	UpgradeCode	VersionMin	VersionMax	Language	Attributes

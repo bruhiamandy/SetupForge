@@ -155,4 +155,5 @@
   <data name="PfxPath" xml:space="preserve"><value>Signing certificate (.pfx)</value></data>
   <data name="PfxPasswordVariable" xml:space="preserve"><value>Environment variable name for the PFX password</value></data>
   <data name="TimestampUrl" xml:space="preserve"><value>Timestamp server URL</value></data>
+  <data name="FileGroup" xml:space="preserve"><value>Files {0:N0}–{1:N0}</value></data>
 </root>

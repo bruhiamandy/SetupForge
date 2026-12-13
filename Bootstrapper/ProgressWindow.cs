@@ -33,7 +33,7 @@ internal sealed partial class ProgressWindow : IDisposable
         }
     }
 
-    internal static void Error(string message) => MessageBoxW(0, message, "Setup", 0x10);
+    internal static void Error(string title, string message) => MessageBoxW(0, message, title, 0x10);
 
     public void Dispose()
     {

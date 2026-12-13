@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forge.Core;
@@ -10,6 +11,8 @@ public static partial class ProjectValidator
 {
     internal const int MaximumFiles = 32767;
     internal const long MaximumPayload = 1_900_000_000;
+    private static readonly Encoding MsiEncoding = CodePagesEncodingProvider.Instance.GetEncoding(
+        InstallerLanguage.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
 
     public static IReadOnlyList<BuildIssue> Validate(SetupProject project, string projectFolder)
     {
@@ -45,6 +48,8 @@ public static partial class ProjectValidator
         HashSet<string> targetDirectories = new(StringComparer.OrdinalIgnoreCase) { "" };
         int files = 0;
         long bytes = 0;
+        if (project.Features.Count > short.MaxValue)
+            Error("files", "An MSI supports up to 32767 features.");
         if (project.Features.Count == 0)
             Error("files", "Add at least one feature.");
         foreach (var feature in project.Features)
@@ -104,6 +109,8 @@ public static partial class ProjectValidator
             Text(shortcut.Description, 255, location);
             if (!Enum.IsDefined(shortcut.Location) || !shortcutNames.Add((shortcut.Location, shortcut.Name.ToUpperInvariant())))
                 Error(location, "Choose a valid location and a unique shortcut name.");
+            if (shortcut.File.Length > 69)
+                Error(location, "A shortcut target identifier can contain at most 69 characters.");
             if (!fileIds.Contains(shortcut.File))
                 Error(location, $"File '{shortcut.File}' does not exist.");
         }
@@ -122,6 +129,8 @@ public static partial class ProjectValidator
             Text(entry.Value, 0, location);
             if (!Enum.IsDefined(entry.Root) || !registryTargets.Add((entry.Root, entry.Key.ToUpperInvariant(), entry.Name?.ToUpperInvariant() ?? "")))
                 Error(location, "Choose a valid hive and a unique registry value.");
+            if (product.Scope == InstallScope.PerMachine && entry.Root == RegistryRoot.CurrentUser)
+                issues.Add(new(location, "This registry value applies to the user running the installer.", IssueSeverity.Warning));
             if (product.Scope == InstallScope.PerUser && entry.Root is RegistryRoot.LocalMachine or RegistryRoot.Users)
                 Error(location, "This registry hive requires a per-machine installation.");
         }
@@ -162,14 +171,15 @@ public static partial class ProjectValidator
         var production = project.Production;
         if (!Enum.IsDefined(production.Bitness))
             Error("production/platform", "Choose a valid Windows bitness.");
-        if (production.MinimumWindowsBuild is < 10240 or > 32767)
-            Error("production/platform", "Enter a Windows build number between 10240 and 32767.");
+        if (production.MinimumWindowsBuild is <= 0)
+            Error("production/platform", "Enter a positive Windows build number.");
         if (production.Prerequisites.Count > 100)
             Error("production/prerequisites", "A bootstrapper supports up to 100 prerequisites.");
         if (!production.BuildExecutable && production.Prerequisites.Count != 0)
             Error("production/platform", "Select an EXE build to include the listed prerequisites.");
 
         var prerequisiteNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long prerequisiteBytes = 0;
         foreach (var item in production.Prerequisites)
         {
             string location = $"production/prerequisites/{item.Name}";
@@ -179,7 +189,9 @@ public static partial class ProjectValidator
                 Error(location, "Enter a unique prerequisite name without slashes.");
             if (!Enum.IsDefined(item.Kind))
                 Error(location, "Choose a prerequisite type.");
-            if (Source(item.Installer, location) == 0 || !Path.GetExtension(item.Installer).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+            long size = Source(item.Installer, location);
+            prerequisiteBytes += size;
+            if (size == 0 || !Path.GetExtension(item.Installer).Equals(".exe", StringComparison.OrdinalIgnoreCase))
                 Error(location, "Select a nonempty executable prerequisite.");
             if (item.Kind != PrerequisiteKind.Executable &&
                 (!Version.TryParse(item.MinimumVersion, out _) || item.Architecture is not ("x86" or "x64" or "arm64")))
@@ -193,6 +205,9 @@ public static partial class ProjectValidator
                 Error(location, "Enter an absolute detection file path or a path beginning with an environment variable.");
         }
 
+        if (production.BuildExecutable && prerequisiteBytes + bytes > MaximumPayload)
+            Error("production/platform", $"A setup executable supports up to {MaximumPayload:N0} combined payload bytes.");
+
         HashSet<string> actionIds = new(StringComparer.OrdinalIgnoreCase);
         if (production.Actions.Count > 100)
             Error("production/actions", "An MSI supports up to 100 authored custom actions.");
@@ -205,7 +220,9 @@ public static partial class ProjectValidator
                 Error(location, "Choose a valid action type and phase.");
             string? actionComponent = ExecutableReference(item.File, extension, location);
             Text(item.Arguments, 200, location);
-            Text(item.Condition, 170, location);
+            Text(item.Condition, 0, location);
+            if ((item.Condition?.Length ?? 0) + (actionComponent?.Length ?? 0) * 2 + 33 > 255)
+                Error(location, "Shorten the MSI condition or component identifier to fit the 255-character sequence condition.");
             Text(item.RollbackArguments, 200, location);
             if (item.RollbackFile is { } rollback)
             {
@@ -304,17 +321,24 @@ public static partial class ProjectValidator
         {
             if (required && string.IsNullOrWhiteSpace(value))
                 Error(location, "A value is required.");
-            else if (value is not null && (value.Contains('\0') || (limit != 0 && value.Length > limit)))
-                Error(location, limit == 0 ? "The value contains a null character." : $"Use at most {limit} characters and no null characters.");
+            else if (value is not null)
+            {
+                if (value.Contains('\0') || (limit != 0 && value.Length > limit))
+                    Error(location, limit == 0 ? "The value contains a null character." : $"Use at most {limit} characters and no null characters.");
+                else
+                {
+                    try { MsiEncoding.GetByteCount(value); }
+                    catch (EncoderFallbackException) { Error(location, "The value contains characters outside the MSI's Western European code page."); }
+                }
+            }
         }
 
         void Segment(string name, string location, int limit = 242)
         {
-            if (string.IsNullOrWhiteSpace(name) || name.Length > limit
-                || name.EndsWith('.') || name.EndsWith(' ')
-                || name.Any(ch => ch < 32 || "<>:\"/\\|?*".Contains(ch))
-                || DeviceName().IsMatch(name))
+            if (!ProjectPaths.IsWindowsName(name) || name.Length > limit)
                 Error(location, $"'{name}' is not a valid Windows name of at most {limit} characters.");
+            else
+                Text(name, limit, location);
         }
 
         long Source(string source, string location)
@@ -339,7 +363,4 @@ public static partial class ProjectValidator
 
     [GeneratedRegex(@"\A[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}\z", RegexOptions.CultureInvariant)]
     private static partial Regex ProductVersion();
-
-    [GeneratedRegex(@"\A(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$)(?:\.|\z)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex DeviceName();
 }

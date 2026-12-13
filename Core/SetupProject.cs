@@ -8,6 +8,7 @@ public sealed record SetupProject
     public List<Shortcut> Shortcuts { get; set; } = [];
     public List<RegistryEntry> Registry { get; set; } = [];
     public List<EnvironmentEntry> Environment { get; set; } = [];
+    public SetupUi SetupUi { get; set; } = new();
 }
 
 public sealed record Product
@@ -77,4 +78,20 @@ public sealed record EnvironmentEntry
     public string Component { get; set; } = "";
     public string Name { get; set; } = "";
     public string Value { get; set; } = "";
+}
+
+public enum DialogSequence { System, Guided }
+
+public sealed record SetupUi
+{
+    public DialogSequence Sequence { get; set; }
+    public string? LicenseFile { get; set; }
+    public string? BannerImage { get; set; }
+    public string? DialogImage { get; set; }
+    public string? WelcomeText { get; set; }
+    public string? LicenseText { get; set; }
+    public string? FolderText { get; set; }
+    public string? ReadyText { get; set; }
+    public string? ProgressText { get; set; }
+    public string? FinishText { get; set; }
 }

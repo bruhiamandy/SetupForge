@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Home" xml:space="preserve"><value>Start</value></data>
+  <data name="General" xml:space="preserve"><value>General</value></data>
+  <data name="Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Shortcuts" xml:space="preserve"><value>Shortcuts</value></data>
+  <data name="Registry" xml:space="preserve"><value>Registry</value></data>
+  <data name="Environment" xml:space="preserve"><value>Environment</value></data>
+  <data name="SetupUi" xml:space="preserve"><value>Setup UI</value></data>
+  <data name="Release" xml:space="preserve"><value>Release</value></data>
+  <data name="ProjectNavigation" xml:space="preserve"><value>Project navigation</value></data>
+  <data name="New" xml:space="preserve"><value>New</value></data>
+  <data name="Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="Redo" xml:space="preserve"><value>Redo</value></data>
+  <data name="Untitled" xml:space="preserve"><value>Untitled</value></data>
+  <data name="HomeDescription" xml:space="preserve"><value>Create an installer project or resume one you have worked on.</value></data>
+  <data name="NewProject" xml:space="preserve"><value>New project</value></data>
+  <data name="OpenProject" xml:space="preserve"><value>Open project</value></data>
+  <data name="RecentProjects" xml:space="preserve"><value>Recent projects</value></data>
+  <data name="NoRecentProjects" xml:space="preserve"><value>Your recent projects will appear here.</value></data>
+  <data name="ProjectFile" xml:space="preserve"><value>Installer project</value></data>
+  <data name="UnsavedChanges" xml:space="preserve"><value>Save changes?</value></data>
+  <data name="SavePrompt" xml:space="preserve"><value>Save your changes before leaving this project.</value></data>
+  <data name="Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="OperationFailed" xml:space="preserve"><value>Operation failed</value></data>
+  <data name="Browse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="GeneralDescription" xml:space="preserve"><value>Set the name, version and installation scope shown to users.</value></data>
+  <data name="ProductName" xml:space="preserve"><value>Product name</value></data>
+  <data name="Manufacturer" xml:space="preserve"><value>Publisher</value></data>
+  <data name="ProductVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="InstallDirectory" xml:space="preserve"><value>Default installation folder name</value></data>
+  <data name="InstallScope" xml:space="preserve"><value>Installation scope</value></data>
+  <data name="PerUser" xml:space="preserve"><value>Current user</value></data>
+  <data name="PerMachine" xml:space="preserve"><value>All users</value></data>
+  <data name="ProductIcon" xml:space="preserve"><value>Product icon (.ico)</value></data>
+  <data name="ProductIdentity" xml:space="preserve"><value>Product identity</value></data>
+  <data name="ProductCode" xml:space="preserve"><value>Product code</value></data>
+  <data name="UpgradeCode" xml:space="preserve"><value>Upgrade code</value></data>
+  <data name="ShortcutDescription" xml:space="preserve"><value>Create Start menu and desktop shortcuts to installed files.</value></data>
+  <data name="EnvironmentDescription" xml:space="preserve"><value>Set environment variables while the selected component is installed.</value></data>
+  <data name="RegistryDescription" xml:space="preserve"><value>Write registry values while the selected component is installed.</value></data>
+  <data name="NewShortcut" xml:space="preserve"><value>New shortcut</value></data>
+  <data name="Identifier" xml:space="preserve"><value>Identifier</value></data>
+  <data name="Name" xml:space="preserve"><value>Name</value></data>
+  <data name="ShortcutLocation" xml:space="preserve"><value>Shortcut location</value></data>
+  <data name="StartMenu" xml:space="preserve"><value>Start menu</value></data>
+  <data name="Desktop" xml:space="preserve"><value>Desktop</value></data>
+  <data name="TargetFile" xml:space="preserve"><value>Target file identifier</value></data>
+  <data name="Arguments" xml:space="preserve"><value>Arguments</value></data>
+  <data name="Description" xml:space="preserve"><value>Description</value></data>
+  <data name="RegistryHive" xml:space="preserve"><value>Registry hive</value></data>
+  <data name="RegistryKey" xml:space="preserve"><value>Registry key</value></data>
+  <data name="Value" xml:space="preserve"><value>Value</value></data>
+  <data name="Component" xml:space="preserve"><value>Component</value></data>
+  <data name="AddEntry" xml:space="preserve"><value>Add entry</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="SelectEntry" xml:space="preserve"><value>Add an entry or select one to edit.</value></data>
+  <data name="SetupUiDescription" xml:space="preserve"><value>Choose the installer experience and edit the guided setup.</value></data>
+  <data name="DialogSequence" xml:space="preserve"><value>Dialog sequence</value></data>
+  <data name="SystemSequence" xml:space="preserve"><value>Windows Installer default</value></data>
+  <data name="GuidedSequence" xml:space="preserve"><value>Guided installation</value></data>
+  <data name="LicenseFile" xml:space="preserve"><value>License agreement (.rtf)</value></data>
+  <data name="BannerImage" xml:space="preserve"><value>Banner image (.bmp)</value></data>
+  <data name="DialogImage" xml:space="preserve"><value>Welcome and finish image (.bmp)</value></data>
+  <data name="WelcomeText" xml:space="preserve"><value>Welcome</value></data>
+  <data name="LicenseText" xml:space="preserve"><value>License agreement</value></data>
+  <data name="FolderText" xml:space="preserve"><value>Installation folder</value></data>
+  <data name="ReadyText" xml:space="preserve"><value>Ready to install</value></data>
+  <data name="ProgressText" xml:space="preserve"><value>Installation progress</value></data>
+  <data name="FinishText" xml:space="preserve"><value>Installation complete</value></data>
+  <data name="DefaultText" xml:space="preserve"><value>Use the built-in message</value></data>
+  <data name="Sequence" xml:space="preserve"><value>Sequence</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="ReleaseDescription" xml:space="preserve"><value>Validate your project and build a Windows Installer package.</value></data>
+  <data name="BuildConfiguration" xml:space="preserve"><value>Configuration</value></data>
+  <data name="ReleaseConfiguration" xml:space="preserve"><value>Release</value></data>
+  <data name="DebugConfiguration" xml:space="preserve"><value>Debug</value></data>
+  <data name="Build" xml:space="preserve"><value>Build</value></data>
+  <data name="Validate" xml:space="preserve"><value>Validate</value></data>
+  <data name="Validation" xml:space="preserve"><value>Validation</value></data>
+  <data name="BuildLog" xml:space="preserve"><value>Build log</value></data>
+  <data name="Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="IssueLine" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ValidationPassed" xml:space="preserve"><value>Validation passed.</value></data>
+  <data name="ValidationFailed" xml:space="preserve"><value>Resolve the validation issues before building.</value></data>
+  <data name="FilesDescription" xml:space="preserve"><value>Organize payload files into features and components. Drop files or folders onto the tree to import them.</value></data>
+  <data name="FeatureTree" xml:space="preserve"><value>Features, components and files</value></data>
+  <data name="AddFeature" xml:space="preserve"><value>Add feature</value></data>
+  <data name="NewFeature" xml:space="preserve"><value>New feature</value></data>
+  <data name="AddComponent" xml:space="preserve"><value>Add component</value></data>
+  <data name="AddFiles" xml:space="preserve"><value>Add files</value></data>
+  <data name="AddFolder" xml:space="preserve"><value>Add folder</value></data>
+  <data name="SelectFeature" xml:space="preserve"><value>Add a feature or select an item in the tree.</value></data>
+  <data name="SourceFile" xml:space="preserve"><value>Source file</value></data>
+  <data name="InstalledName" xml:space="preserve"><value>Installed file name</value></data>
+  <data name="RelativeDirectory" xml:space="preserve"><value>Path within the installation folder</value></data>
+  <data name="ComponentGuid" xml:space="preserve"><value>Component GUID</value></data>
+  <data name="AutomaticGuid" xml:space="preserve"><value>Generate from component identity</value></data>
+</root>

@@ -113,6 +113,12 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                 [["product.ico", new MsiDatabase.StreamFile(ProjectPaths.ResolveSource(projectFolder, product.Icon))]]);
         }
 
+        if (project.SetupUi.Sequence == DialogSequence.Guided)
+        {
+            properties.Add(["DefaultUIFont", "Body"]);
+            new WizardWriter(project.SetupUi, projectFolder).Write(database);
+        }
+
         database.Create("Property", "Property CHAR(72) NOT NULL, Value LONGCHAR NOT NULL LOCALIZABLE PRIMARY KEY Property", properties);
         database.Create("Directory", "Directory CHAR(72) NOT NULL, Directory_Parent CHAR(72), DefaultDir CHAR(255) NOT NULL LOCALIZABLE PRIMARY KEY Directory", directories);
         database.Create("Component", "Component CHAR(72) NOT NULL, ComponentId CHAR(38), Directory_ CHAR(72) NOT NULL, Attributes SHORT NOT NULL, Condition CHAR(255), KeyPath CHAR(72) PRIMARY KEY Component", components);

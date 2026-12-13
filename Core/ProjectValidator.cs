@@ -139,7 +139,33 @@ public static partial class ProjectValidator
                 Error(location, "Use [~] to preserve the existing PATH when adding an entry.");
         }
 
+        var ui = project.SetupUi;
+        if (!Enum.IsDefined(ui.Sequence))
+            Error("setupUi/sequence", "Choose a valid setup sequence.");
+        if (ui.Sequence == DialogSequence.Guided)
+        {
+            Asset(ui.LicenseFile, ".rtf", "setupUi/licenseFile");
+            Asset(ui.BannerImage, ".bmp", "setupUi/bannerImage");
+            Asset(ui.DialogImage, ".bmp", "setupUi/dialogImage");
+            Text(ui.WelcomeText, 500, "setupUi/welcomeText");
+            Text(ui.LicenseText, 500, "setupUi/licenseText");
+            Text(ui.FolderText, 500, "setupUi/folderText");
+            Text(ui.ReadyText, 500, "setupUi/readyText");
+            Text(ui.ProgressText, 500, "setupUi/progressText");
+            Text(ui.FinishText, 500, "setupUi/finishText");
+        }
+
         return issues;
+
+        void Asset(string? source, string extension, string location)
+        {
+            if (source is null)
+                return;
+            if (!string.Equals(Path.GetExtension(source), extension, StringComparison.OrdinalIgnoreCase))
+                Error(location, $"Select a {extension} file.");
+            if (Source(source, location) > 1024 * 1024)
+                Error(location, "The setup asset must be no larger than 1 MB.");
+        }
 
         void ComponentReference(string id, string location)
         {

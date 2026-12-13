@@ -38,7 +38,23 @@ try
     {
         string expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Tables.snapshot")).Replace("\r\n", "\n");
         Require(dump == expected, "The MSI table snapshot differs. Run Tests --dump to inspect the actual tables.");
-        Console.WriteLine("PASS project round trip, validation, sample build and MSI table snapshot");
+        File.WriteAllText(Path.Combine(fixture, "license.rtf"), @"{\rtf1\ansi Example license}");
+        project.SetupUi = new SetupUi { Sequence = DialogSequence.Guided, LicenseFile = Path.Combine(fixture, "license.rtf"),
+            WelcomeText = "Welcome to Field Notes testing." };
+        string guided = InstallerBuild.Build(project, sample, Path.Combine(fixture, "Guided.msi"));
+        using (var database = new MsiDatabase(guided, create: false))
+        {
+            foreach (string table in new[] { "Dialog", "Control", "ControlEvent", "ControlCondition", "EventMapping", "InstallUISequence" })
+                database.Export(table, fixture);
+        }
+        var dialogs = File.ReadAllLines(Path.Combine(fixture, "Dialog.idt")).Skip(3).Select(line => line.Split('\t')[0]);
+        Require(dialogs.ToHashSet().SetEquals(["Welcome", "License", "Folder", "Ready", "Progress", "Finish"]),
+            "The guided installer has an unexpected dialog sequence.");
+        string controls = File.ReadAllText(Path.Combine(fixture, "Control.idt"));
+        Require(controls.Contains("Welcome to Field Notes testing.", StringComparison.Ordinal)
+            && controls.Contains(@"\rtf1\ansi Example license", StringComparison.Ordinal),
+            "The authored dialog copy or license was not included.");
+        Console.WriteLine("PASS project round trip, validation, sample MSI snapshot and guided dialog tables");
     }
 
     return 0;

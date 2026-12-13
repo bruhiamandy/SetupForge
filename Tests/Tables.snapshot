@@ -9,6 +9,7 @@ ProductName	Field Notes
 ProductVersion	1.2.0
 SF_DESKTOP_SHORTCUTS	1
 SF_STARTMENU_SHORTCUTS	1
+SF_WIZARD_MAINTENANCE	1
 SecureCustomProperties	SF_UPGRADES;SF_NEWER;INSTALLDIR;SF_DESKTOP_SHORTCUTS;SF_STARTMENU_SHORTCUTS
 UpgradeCode	{6464282D-A123-42B8-AB84-1508D5572BDE}
 
@@ -75,6 +76,8 @@ RemoveExistingProducts		1510
 RemoveFiles		3500
 RemoveRegistryValues		2600
 RemoveShortcuts		3200
+SF_RestoreInstallFolder	Installed AND NOT INSTALLDIR	790
+SF_SetInstallLocation	REMOVE <> "ALL"	1010
 UnpublishFeatures		1800
 WriteEnvironmentStrings		5200
 WriteRegistryValues		5000
@@ -135,7 +138,14 @@ FindRelatedProducts		25
 Finish	SF_WIZARDRUN	-1
 LaunchConditions		100
 Progress	SF_WIZARDRUN	1250
+SF_RestoreInstallFolder	Installed AND NOT INSTALLDIR	790
 Welcome	NOT Installed AND UILevel = 5 AND NOT REMOVE	1100
+
+Action	Type	Source	Target
+s72	i2	S72	L0
+CustomAction	Action
+SF_RestoreInstallFolder	1	SF_WizardBridge	RestoreInstallFolder
+SF_SetInstallLocation	51	ARPINSTALLLOCATION	[INSTALLDIR]
 
 MsiEmbeddedUI	FileName	Attributes	MessageFilter	Data
 s72	l255	i2	I4	v0

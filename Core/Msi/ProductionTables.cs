@@ -1,4 +1,5 @@
 using System.Globalization;
+using Forge.Wizard;
 
 namespace Forge.Core.Msi;
 
@@ -27,7 +28,7 @@ internal sealed partial class PackageWriter
 
         if (production.Services.Count != 0)
             WriteServices(database, production.Services);
-        if (production.Actions.Count != 0)
+        if (winUi || production.Actions.Count != 0)
             WriteActions(database, production.Actions);
     }
 
@@ -65,6 +66,13 @@ internal sealed partial class PackageWriter
         int install = 4020;
         int uninstall = 2050;
         List<object?[]> rows = [];
+        if (winUi)
+        {
+            rows.Add([WizardContract.RestoreFolderAction, 1, WizardContract.MaintenanceBinary, "RestoreInstallFolder"]);
+            Action(WizardContract.RestoreFolderAction, WizardContract.RestoreFolderSequence, WizardContract.RestoreFolderCondition);
+            rows.Add(["SF_SetInstallLocation", 51, "ARPINSTALLLOCATION", "[INSTALLDIR]"]);
+            Action("SF_SetInstallLocation", 1010, "REMOVE <> \"ALL\"");
+        }
         foreach (var item in actions)
         {
             var target = fileTargets[item.File];

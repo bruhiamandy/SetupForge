@@ -13,7 +13,7 @@ namespace Forge.Wizard;
 
 internal sealed class WizardWindow : Window
 {
-    private enum Page { Welcome, License, Folder, Review, Progress, Finish }
+    private enum Page { Welcome, License, Folder, Review, Progress, Finish, Maintenance, ConfirmRemove }
 
     private readonly WizardData data;
     private readonly BinaryReader incoming;
@@ -27,9 +27,11 @@ internal sealed class WizardWindow : Window
     private readonly StackPanel body = new() { Padding = new Thickness(30, 25, 30, 20), Spacing = 13 };
     private readonly Button back = new();
     private readonly Button next = new();
+    private readonly Button remove = new();
     private readonly Button cancel = new();
     private readonly Image image = new() { Height = 82, Margin = new Thickness(30, 16, 30, 0), Visibility = Visibility.Collapsed };
     private readonly bool hasLicense;
+    private readonly string folderHint;
     private SolidColorBrush? ink;
     private Page page;
     private string folder;
@@ -38,6 +40,7 @@ internal sealed class WizardWindow : Window
     private bool accepted;
     private bool licenseLoaded;
     private bool cancellationSent;
+    private byte operation = WizardContract.Install;
     private int result;
     private string failure = "";
 
@@ -47,12 +50,14 @@ internal sealed class WizardWindow : Window
         this.incoming = incoming;
         this.outgoing = outgoing;
         hasLicense = File.Exists(Asset(WizardContract.License));
+        bool installed = incoming.ReadBoolean();
         folder = incoming.ReadString();
+        folderHint = incoming.ReadString();
         desktop = incoming.ReadBoolean();
         startMenu = incoming.ReadBoolean();
         if (folder.Length == 0)
         {
-            var special = data.PerUser ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ProgramFilesX86;
+            var special = data.PerUser ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ProgramFiles;
             folder = Path.Combine(Environment.GetFolderPath(special), data.InstallFolder);
         }
 
@@ -88,13 +93,20 @@ internal sealed class WizardWindow : Window
         };
         commands.Children.Add(back);
         commands.Children.Add(next);
+        commands.Children.Add(remove);
         commands.Children.Add(cancel);
         footer.Child = commands;
         Grid.SetRow(footer, 3);
         root.Children.Add(footer);
         next.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        back.Click += (_, _) => Render(page == Page.Folder && !hasLicense ? Page.Welcome : page - 1);
+        back.Click += (_, _) => Render(page switch
+        {
+            Page.ConfirmRemove => Page.Maintenance,
+            Page.Folder when !hasLicense => Page.Welcome,
+            _ => page - 1
+        });
         next.Click += (_, _) => Advance();
+        remove.Click += (_, _) => Render(Page.ConfirmRemove);
         cancel.Click += (_, _) =>
         {
             CancelInstallation();
@@ -106,7 +118,7 @@ internal sealed class WizardWindow : Window
         root.Loaded += (_, _) => ApplyTheme();
         root.ActualThemeChanged += (_, _) => ApplyTheme();
         ApplyTheme();
-        Render(Page.Welcome);
+        Render(installed ? Page.Maintenance : Page.Welcome);
     }
 
     private string T(string key) => data.Copy[key].Replace("[ProductName]", data.Product, StringComparison.Ordinal);
@@ -116,13 +128,19 @@ internal sealed class WizardWindow : Window
     {
         page = destination;
         body.Children.Clear();
-        back.Visibility = page is Page.License or Page.Folder or Page.Review ? Visibility.Visible : Visibility.Collapsed;
+        back.Visibility = page is Page.License or Page.Folder or Page.Review or Page.ConfirmRemove ? Visibility.Visible : Visibility.Collapsed;
         next.Visibility = page == Page.Progress ? Visibility.Collapsed : Visibility.Visible;
+        remove.Visibility = page == Page.Maintenance ? Visibility.Visible : Visibility.Collapsed;
         cancel.Visibility = page is Page.Progress or Page.Finish ? Visibility.Collapsed : Visibility.Visible;
         next.IsEnabled = page != Page.License || (accepted && licenseLoaded);
         back.Content = T("back").Replace("&", "");
         cancel.Content = T("cancel");
-        next.Content = T(page switch { Page.Review => "install", Page.Finish => "close", _ => "next" }).Replace("&", "");
+        remove.Content = T("remove");
+        next.Content = T(page switch
+        {
+            Page.Review => "install", Page.Finish => "close", Page.Maintenance => "repair",
+            Page.ConfirmRemove => "remove", _ => "next"
+        }).Replace("&", "");
 
         var (heading, description) = page switch
         {
@@ -130,7 +148,13 @@ internal sealed class WizardWindow : Window
             Page.License => ("license", "licenseBody"),
             Page.Folder => ("folder", "folderBody"),
             Page.Review => ("ready", "readyBody"),
+            Page.Maintenance => ("maintenance", "maintenanceBody"),
+            Page.ConfirmRemove => ("confirmRemove", "confirmRemoveBody"),
+            Page.Progress when operation == WizardContract.Repair => ("repairing", "repairingBody"),
+            Page.Progress when operation == WizardContract.Remove => ("removing", "removingBody"),
             Page.Progress => ("progress", "progressBody"),
+            _ when (result is 0 or 3010 or 1641) && operation == WizardContract.Repair => ("repairCompleteTitle", "repairComplete"),
+            _ when (result is 0 or 3010 or 1641) && operation == WizardContract.Remove => ("removeCompleteTitle", "removeComplete"),
             _ when result is 0 or 3010 or 1641 => ("finish", "finishBody"),
             _ => ("failed", "failedBody")
         };
@@ -161,6 +185,8 @@ internal sealed class WizardWindow : Window
                     next.IsEnabled = TryNormalizeFolder(out _);
                 };
                 body.Children.Add(path);
+                if (folderHint.Length != 0)
+                    body.Children.Add(Text(string.Format(T("previousFolderHint"), folderHint)));
                 next.IsEnabled = TryNormalizeFolder(out _);
                 if (data.HasDesktopShortcut)
                     AddCheck(T("desktopShortcut"), desktop, value => desktop = value);
@@ -206,26 +232,41 @@ internal sealed class WizardWindow : Window
                 }
                 break;
             case Page.Review:
-                try
-                {
-                    outgoing.Write(WizardContract.Install);
-                    outgoing.Write(folder);
-                    outgoing.Write(desktop);
-                    outgoing.Write(startMenu);
-                    outgoing.Flush();
-                    Render(Page.Progress);
-                    _ = WaitForResultAsync();
-                }
-                catch (IOException ex)
-                {
-                    result = 1603;
-                    failure = ex.Message;
-                    Render(Page.Finish);
-                }
+                Begin(WizardContract.Install);
+                break;
+            case Page.Maintenance:
+                Begin(WizardContract.Repair);
+                break;
+            case Page.ConfirmRemove:
+                Begin(WizardContract.Remove);
                 break;
             case Page.Finish:
                 Close();
                 break;
+        }
+    }
+
+    private void Begin(byte choice)
+    {
+        operation = choice;
+        try
+        {
+            outgoing.Write(choice);
+            if (choice == WizardContract.Install)
+            {
+                outgoing.Write(folder);
+                outgoing.Write(desktop);
+                outgoing.Write(startMenu);
+            }
+            outgoing.Flush();
+            Render(Page.Progress);
+            _ = WaitForResultAsync();
+        }
+        catch (IOException ex)
+        {
+            result = 1603;
+            failure = ex.Message;
+            Render(Page.Finish);
         }
     }
 

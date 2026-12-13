@@ -32,7 +32,8 @@ internal sealed partial class PackageWriter(SetupProject project, string project
     internal void Write(string path, string temporary, IProgress<string>? log, CancellationToken token)
     {
         var product = project.Product;
-        string root = perUser ? "LocalAppDataFolder" : "ProgramFilesFolder";
+        string root = perUser ? "LocalAppDataFolder" : winUi ? "ProgramFiles64Folder" : "ProgramFilesFolder";
+        int architecture = winUi && !perUser ? 256 : 0;
 
         directories.Add(["TARGETDIR", null, "SourceDir"]);
         directories.Add([root, "TARGETDIR", "."]);
@@ -54,11 +55,11 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                 token.ThrowIfCancellationRequested();
                 string directory = DirectoryKey(component.Directory);
                 string? key = (component.Files.FirstOrDefault(file => serviceFiles.Contains(file.Id)) ?? component.Files.FirstOrDefault())?.Id;
-                int attributes = 0;
+                int attributes = architecture;
                 if (perUser || key is null)
                 {
                     key = AddMarker(component.Id);
-                    attributes = 4;
+                    attributes |= 4;
                 }
                 components.Add([component.Id, FormatGuid(component.Guid ?? StableGuid("component:" + component.Id)),
                     directory, attributes, null, key]);
@@ -99,7 +100,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             if (!perUser && entry.Root == RegistryRoot.CurrentUser)
             {
                 string key = "SF_U_" + Hash(entry.Id.ToUpperInvariant());
-                components.Add([key, FormatGuid(StableGuid("registry:" + entry.Id)), "TARGETDIR", 4, null, entry.Id]);
+                components.Add([key, FormatGuid(StableGuid("registry:" + entry.Id)), "TARGETDIR", architecture | 4, null, entry.Id]);
                 featureComponents.Add([componentFeatures[component], key]);
                 component = key;
             }
@@ -112,7 +113,7 @@ internal sealed partial class PackageWriter(SetupProject project, string project
             string component = "SF_S_" + Hash(shortcut.Id.ToUpperInvariant());
             string? condition = winUi ? (shortcut.Location == ShortcutLocation.Desktop
                 ? WizardContract.DesktopProperty : WizardContract.StartMenuProperty) + " = 1" : null;
-            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, 4, condition,
+            components.Add([component, FormatGuid(StableGuid("shortcut:" + shortcut.Id)), directory, architecture | 4, condition,
                 AddMarker(component, contextDependent: true)]);
             featureComponents.Add([target.Feature, component]);
             shortcuts.Add([shortcut.Id, directory, MsiName(directory, shortcut.Name), component, $"[#{target.Id}]",
@@ -154,19 +155,21 @@ internal sealed partial class PackageWriter(SetupProject project, string project
                 [["product.ico", new MsiDatabase.StreamFile(ProjectPaths.ResolveSource(projectFolder, product.Icon))]]);
         }
 
+        string? maintenanceModule = null;
         if (winUi)
         {
+            properties.Add([WizardContract.MaintenanceProperty, "1"]);
             if (project.Shortcuts.Any(shortcut => shortcut.Location == ShortcutLocation.Desktop))
                 properties.Add([WizardContract.DesktopProperty, "1"]);
             if (project.Shortcuts.Any(shortcut => shortcut.Location == ShortcutLocation.StartMenu))
                 properties.Add([WizardContract.StartMenuProperty, "1"]);
-            new EmbeddedWizardWriter(project, projectFolder, language).Write(database, temporary);
+            maintenanceModule = new EmbeddedWizardWriter(project, projectFolder, language).Write(database, temporary);
         }
 
         if (project.SetupUi.Sequence is DialogSequence.Guided or DialogSequence.WinUi)
         {
             properties.Add(["DefaultUIFont", "Body"]);
-            new WizardWriter(project.SetupUi, projectFolder, language).Write(database);
+            new WizardWriter(project.SetupUi, projectFolder, language).Write(database, maintenanceModule);
         }
 
         database.Create("Property", "Property CHAR(72) NOT NULL, Value LONGCHAR NOT NULL LOCALIZABLE PRIMARY KEY Property", properties);

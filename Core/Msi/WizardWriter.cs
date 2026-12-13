@@ -1,4 +1,5 @@
 using System.Text;
+using Forge.Wizard;
 
 namespace Forge.Core.Msi;
 
@@ -10,7 +11,7 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder, Insta
     private readonly List<object?[]> conditions = [];
     private readonly List<object?[]> images = [];
 
-    internal void Write(MsiDatabase database)
+    internal void Write(MsiDatabase database, string? maintenanceModule = null)
     {
         if (settings.BannerImage is { } banner)
             AddImage("BannerImage", banner);
@@ -60,6 +61,8 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder, Insta
             [("Close", language["close"])], "Close", "Close", sideArt: true);
         Event("Finish", "Close", "EndDialog", "Return");
 
+        if (maintenanceModule is not null)
+            images.Add([WizardContract.MaintenanceBinary, new MsiDatabase.StreamFile(maintenanceModule)]);
         if (images.Count != 0)
             database.Create("Binary", "Name CHAR(72) NOT NULL, Data OBJECT NOT NULL PRIMARY KEY Name", images);
         database.Create("Dialog",
@@ -75,11 +78,14 @@ internal sealed class WizardWriter(SetupUi settings, string projectFolder, Insta
             [["Progress", "Meter", "SetProgress", "Progress"]]);
         database.Create("TextStyle", "TextStyle CHAR(72) NOT NULL, FaceName CHAR(32) NOT NULL LOCALIZABLE, Size SHORT NOT NULL, Color LONG, StyleBits SHORT PRIMARY KEY TextStyle",
             [["Body", "Segoe UI", 9, null, 0], ["Heading", "Segoe UI", 15, null, 1]]);
-        database.Create("InstallUISequence", "Action CHAR(72) NOT NULL, Condition CHAR(255), Sequence SHORT PRIMARY KEY Action",
+        List<object?[]> sequence =
             [["FindRelatedProducts", null, 25], ["LaunchConditions", null, 100],
              ["CostInitialize", null, 800], ["FileCost", null, 900], ["CostFinalize", null, 1000],
              ["Welcome", "NOT Installed AND UILevel = 5 AND NOT REMOVE", 1100],
-             ["Progress", "SF_WIZARDRUN", 1250], ["ExecuteAction", null, 1300], ["Finish", "SF_WIZARDRUN", -1]]);
+             ["Progress", "SF_WIZARDRUN", 1250], ["ExecuteAction", null, 1300], ["Finish", "SF_WIZARDRUN", -1]];
+        if (maintenanceModule is not null)
+            sequence.Add([WizardContract.RestoreFolderAction, WizardContract.RestoreFolderCondition, WizardContract.RestoreFolderSequence]);
+        database.Create("InstallUISequence", "Action CHAR(72) NOT NULL, Condition CHAR(255), Sequence SHORT PRIMARY KEY Action", sequence);
     }
 
     private void Step(string id, string title, string body, (string Id, string Label)[] tabOrder, string? defaultButton,

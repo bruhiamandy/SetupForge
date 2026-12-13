@@ -5,7 +5,7 @@ namespace Forge.Core.Msi;
 
 internal sealed class EmbeddedWizardWriter(SetupProject project, string projectFolder, InstallerLanguage language)
 {
-    internal void Write(MsiDatabase database, string temporary)
+    internal string Write(MsiDatabase database, string temporary)
     {
         const string bridge = "Forge.WizardBridge.dll";
         string wizard = ExtractBuildResource("Forge.Core.Wizard.exe", WizardContract.Executable);
@@ -37,6 +37,7 @@ internal sealed class EmbeddedWizardWriter(SetupProject project, string projectF
         database.Create("MsiEmbeddedUI",
             "MsiEmbeddedUI CHAR(72) NOT NULL, FileName CHAR(255) NOT NULL LOCALIZABLE, Attributes SHORT NOT NULL, MessageFilter LONG, Data OBJECT NOT NULL PRIMARY KEY MsiEmbeddedUI",
             resources);
+        return module;
 
         string ExtractBuildResource(string name, string file)
         {

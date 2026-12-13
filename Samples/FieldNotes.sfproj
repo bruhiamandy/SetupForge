@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "Field Notes",
+    "version": "1.0.0",
+    "manufacturer": "Northwind Studio",
+    "productCode": "139f6c2f-377e-47bf-9b67-86006dc86ecd",
+    "upgradeCode": "6464282d-a123-42b8-ab84-1508d5572bde",
+    "installDirectory": "Field Notes",
+    "scope": "perUser"
+  },
+  "features": [
+    {
+      "id": "Main",
+      "title": "Field Notes",
+      "components": [
+        {
+          "id": "FieldNotes",
+          "directory": "Materials",
+          "files": [
+            {
+              "id": "Notes",
+              "source": "notes.txt",
+              "name": "Field Notes.txt"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "OpenNotes",
+      "name": "Field Notes",
+      "file": "Notes",
+      "location": "startMenu",
+      "description": "Open the Field Notes example"
+    }
+  ],
+  "registry": [
+    {
+      "id": "SampleVersion",
+      "component": "FieldNotes",
+      "root": "currentUser",
+      "key": "Software\\Northwind Studio\\Field Notes",
+      "name": "Version",
+      "value": "[ProductVersion]"
+    }
+  ],
+  "environment": [
+    {
+      "id": "NotesHome",
+      "component": "FieldNotes",
+      "name": "SF_FIELD_NOTES_HOME",
+      "value": "[INSTALLDIR]"
+    }
+  ]
+}

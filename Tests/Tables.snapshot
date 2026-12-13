@@ -1,0 +1,102 @@
+Property	Value
+s72	l0
+Property	Property
+Manufacturer	Northwind Studio
+ProductCode	{139F6C2F-377E-47BF-9B67-86006DC86ECD}
+ProductLanguage	1033
+ProductName	Field Notes
+ProductVersion	1.0.0
+SecureCustomProperties	SF_UPGRADES;SF_NEWER;INSTALLDIR
+UpgradeCode	{6464282D-A123-42B8-AB84-1508D5572BDE}
+
+Directory	Directory_Parent	DefaultDir
+s72	S72	l255
+Directory	Directory
+INSTALLDIR	LocalAppDataFolder	12C42506|Field Notes
+LocalAppDataFolder	TARGETDIR	.
+ProgramMenuFolder	TARGETDIR	.
+SF_D_64B5791A58E5EB9F2A28716F	INSTALLDIR	64B5791A|Materials
+TARGETDIR		SourceDir
+
+Component	ComponentId	Directory_	Attributes	Condition	KeyPath
+s72	S38	s72	i2	S255	S72
+Component	Component
+FieldNotes	{95D643B0-E9C4-8459-A69A-3FFBCCF24C80}	SF_D_64B5791A58E5EB9F2A28716F	4		SF_R_0F35ECE8EBEF1CC6A43698BE
+SF_S_94CAD396E92C77C828CCBDF5	{2684CAC0-1FCA-83B9-A2B8-364C0667F497}	ProgramMenuFolder	4		SF_R_BDB236F89CF07B359F98309E
+
+Feature	Feature_Parent	Title	Description	Display	Level	Directory_	Attributes
+s38	S38	L64	L255	I2	i2	S72	i2
+Feature	Feature
+Main		Field Notes		1	1	INSTALLDIR	8
+
+Feature_	Component_
+s38	s72
+FeatureComponents	Feature_	Component_
+Main	FieldNotes
+Main	SF_S_94CAD396E92C77C828CCBDF5
+
+File	Component_	FileName	FileSize	Version	Language	Attributes	Sequence
+s72	s72	l255	i4	S72	S20	I2	i2
+File	File
+Notes	FieldNotes	45AD6043.TXT|Field Notes.txt	27			512	1
+
+DiskId	LastSequence	DiskPrompt	Cabinet	VolumeLabel	Source
+i2	i2	L64	S255	S32	S72
+Media	DiskId
+1	1		#payload.cab
+
+Action	Condition	Sequence
+s72	S255	I2
+InstallExecuteSequence	Action
+CostFinalize		1000
+CostInitialize		800
+CreateShortcuts		4500
+FileCost		900
+FindRelatedProducts		25
+InstallFiles		4000
+InstallFinalize		6600
+InstallInitialize		1500
+InstallValidate		1400
+LaunchConditions		100
+MigrateFeatureStates		1200
+ProcessComponents		1600
+PublishFeatures		6300
+PublishProduct		6400
+RegisterProduct		6100
+RegisterUser		6000
+RemoveEnvironmentStrings		3300
+RemoveExistingProducts		1510
+RemoveFiles		3500
+RemoveRegistryValues		2600
+RemoveShortcuts		3200
+UnpublishFeatures		1800
+WriteEnvironmentStrings		5200
+WriteRegistryValues		5000
+
+Registry	Root	Key	Name	Value	Component_
+s72	i2	l255	L255	L0	s72
+Registry	Registry
+SF_R_0F35ECE8EBEF1CC6A43698BE	1	Software\SetupForge\Installed\6464282da12342b8ab841508d5572bde	FieldNotes	1	FieldNotes
+SF_R_BDB236F89CF07B359F98309E	1	Software\SetupForge\Installed\6464282da12342b8ab841508d5572bde	SF_S_94CAD396E92C77C828CCBDF5	1	SF_S_94CAD396E92C77C828CCBDF5
+SampleVersion	1	Software\Northwind Studio\Field Notes	Version	[ProductVersion]	FieldNotes
+
+Shortcut	Directory_	Name	Component_	Target	Arguments	Description	Hotkey	Icon_	IconIndex	ShowCmd	WkDir	DisplayResourceDLL	DisplayResourceId	DescriptionResourceDLL	DescriptionResourceId
+s72	s72	l128	s72	s72	S255	L255	I2	S72	I2	I2	S72	S255	I2	S255	I2
+Shortcut	Shortcut
+OpenNotes	ProgramMenuFolder	12C42506|Field Notes	SF_S_94CAD396E92C77C828CCBDF5	[#Notes]		Open the Field Notes example					SF_D_64B5791A58E5EB9F2A28716F
+
+Environment	Name	Value	Component_
+s72	l64	L255	s72
+Environment	Environment
+NotesHome	=-SF_FIELD_NOTES_HOME	[INSTALLDIR]	FieldNotes
+
+UpgradeCode	VersionMin	VersionMax	Language	Attributes	Remove	ActionProperty
+s38	S20	S20	S255	i4	S255	s72
+Upgrade	UpgradeCode	VersionMin	VersionMax	Language	Attributes
+{6464282D-A123-42B8-AB84-1508D5572BDE}		1.0.0		1		SF_UPGRADES
+{6464282D-A123-42B8-AB84-1508D5572BDE}	1.0.0			258		SF_NEWER
+
+Condition	Description
+s255	l255
+LaunchCondition	Condition
+Installed OR NOT SF_NEWER	An equal or newer version of [ProductName] is already installed.
